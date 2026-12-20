@@ -1,0 +1,9 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "cursedwalking:gas_mask"
+      }
+    ]
+  }
+}

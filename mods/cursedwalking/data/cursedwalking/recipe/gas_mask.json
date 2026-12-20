@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "LUL",
+    "QIQ",
+    " C "
+  ],
+  "key": {
+    "C": "minecraft:charcoal",
+    "I": "minecraft:iron_ingot",
+    "L": "minecraft:leather",
+    "Q": "minecraft:glass_pane",
+    "U": "#minecraft:wool"
+  },
+  "result": {
+    "id": "cursedwalking:gas_mask",
+    "count": 1
+  }
+}

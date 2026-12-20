@@ -2,16 +2,17 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "pattern": [
-    "NII",
-    "ITI",
-    "P D"
+    "YII",
+    "ITO",
+    "P V"
   ],
   "key": {
-    "D": "minecraft:diamond",
     "I": "minecraft:iron_ingot",
-    "N": "minecraft:netherite_scrap",
+    "O": "cursedwalking:onyx",
     "P": "#minecraft:planks",
-    "T": "minecraft:tripwire_hook"
+    "T": "minecraft:tripwire_hook",
+    "V": "cursedwalking:lavendite",
+    "Y": "cursedwalking:bismuth_ingot"
   },
   "result": {
     "id": "cursedwalking:m249",

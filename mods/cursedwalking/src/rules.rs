@@ -356,7 +356,13 @@ mod tests {
         assert_eq!(day_scaling(&cfg, 0), Stats::ZERO);
         assert_eq!(day_scaling(&cfg, cfg.scaling_grace_days as i64), Stats::ZERO);
         let s = day_scaling(&cfg, cfg.scaling_grace_days as i64 + 10);
-        assert!((s.health - 0.3).abs() < 1e-9);
+        assert!((s.health - 0.2).abs() < 1e-9);
+        // As in the pack, zombies stop getting stronger at about day 100.
+        let near_100 = day_scaling(&cfg, 95);
+        assert!(near_100.health < cfg.max_health_bonus && near_100.damage < cfg.max_damage_bonus);
+        let past_100 = day_scaling(&cfg, 104);
+        assert_eq!(past_100.health, cfg.max_health_bonus);
+        assert_eq!(past_100.speed, cfg.max_speed_bonus);
         let late = day_scaling(&cfg, 100_000);
         assert_eq!(late.health, cfg.max_health_bonus);
         assert_eq!(late.speed, cfg.max_speed_bonus);
@@ -364,13 +370,13 @@ mod tests {
 
     #[test]
     fn horde_schedule() {
-        let cfg = Config::default(); // first day 3, every 3 days
-        assert_eq!(horde_number(&cfg, 2), None);
-        assert_eq!(horde_number(&cfg, 3), Some(1));
-        assert_eq!(horde_number(&cfg, 4), None);
-        assert_eq!(horde_number(&cfg, 6), Some(2));
-        assert_eq!(horde_number(&cfg, 9), Some(3));
-        let d3 = 3 * TICKS_PER_DAY;
+        let cfg = Config::default(); // first day 10, every 10 days, as in the pack
+        assert_eq!(horde_number(&cfg, 9), None);
+        assert_eq!(horde_number(&cfg, 10), Some(1));
+        assert_eq!(horde_number(&cfg, 11), None);
+        assert_eq!(horde_number(&cfg, 20), Some(2));
+        assert_eq!(horde_number(&cfg, 30), Some(3));
+        let d3 = 10 * TICKS_PER_DAY;
         assert_eq!(active_horde(&cfg, d3 + 12_999), None);
         assert_eq!(active_horde(&cfg, d3 + 13_000), Some(1));
         assert_eq!(active_horde(&cfg, d3 + 22_999), Some(1));

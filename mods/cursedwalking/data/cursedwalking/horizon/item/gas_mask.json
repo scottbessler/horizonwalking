@@ -1,0 +1,23 @@
+{
+  "template": "minecraft:chainmail_helmet",
+  "components": {
+    "minecraft:equippable": {
+      "slot": "head",
+      "asset_id": "cursedwalking:gas_mask",
+      "equip_sound": "minecraft:item.armor.equip_leather"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "minecraft:armor.helmet",
+        "amount": 1.0,
+        "operation": "add_value",
+        "slot": "head"
+      }
+    ],
+    "minecraft:max_damage": 150,
+    "minecraft:repairable": {
+      "items": "minecraft:leather"
+    }
+  }
+}

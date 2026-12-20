@@ -2,15 +2,16 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "pattern": [
-    "DII",
-    "PTI",
+    "OII",
+    "PTV",
     " I "
   ],
   "key": {
-    "D": "minecraft:diamond",
     "I": "minecraft:iron_ingot",
+    "O": "cursedwalking:onyx",
     "P": "#minecraft:planks",
-    "T": "minecraft:tripwire_hook"
+    "T": "minecraft:tripwire_hook",
+    "V": "cursedwalking:lavendite"
   },
   "result": {
     "id": "cursedwalking:vector",

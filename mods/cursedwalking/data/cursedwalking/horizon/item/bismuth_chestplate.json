@@ -1,0 +1,37 @@
+{
+  "template": "minecraft:netherite_chestplate",
+  "rarity": "epic",
+  "components": {
+    "minecraft:equippable": {
+      "slot": "chest",
+      "asset_id": "cursedwalking:bismuth",
+      "equip_sound": "minecraft:item.armor.equip_netherite"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "minecraft:armor.chestplate",
+        "amount": 9.0,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "minecraft:armor.chestplate",
+        "amount": 4.0,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:knockback_resistance",
+        "id": "minecraft:armor.chestplate",
+        "amount": 0.15,
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ],
+    "minecraft:repairable": {
+      "items": "cursedwalking:bismuth_ingot"
+    }
+  }
+}

@@ -470,7 +470,7 @@ AMMO = {
 }
 
 # Shaped recipes. I iron ingot, T tripwire hook, P planks, G gunpowder, C copper ingot,
-# D diamond, N netherite scrap, S spyglass, R redstone, Q glass pane, L leather, U wool.
+# D diamond, N netherite scrap, V lavendite, O onyx, Y bismuth ingot, S spyglass, R redstone, Q glass pane, L leather, U wool.
 KEYS = {
     "I": "minecraft:iron_ingot",
     "T": "minecraft:tripwire_hook",
@@ -484,17 +484,21 @@ KEYS = {
     "Q": "minecraft:glass_pane",
     "L": "minecraft:leather",
     "U": "#minecraft:wool",
+    # The Void's materials, which the advanced guns need, as in the pack.
+    "V": "cursedwalking:lavendite",
+    "O": "cursedwalking:onyx",
+    "Y": "cursedwalking:bismuth_ingot",
 }
 RECIPES = {
     # The slice-3 guns keep their recipes; these are the new ones.
     "m1911": ["IIG", " TP"],
-    "desert_eagle": ["DII", " TI"],
+    "desert_eagle": ["VII", " TO"],
     "mp5": ["III", "PTI", " I "],
-    "vector": ["DII", "PTI", " I "],
+    "vector": ["OII", "PTV", " I "],
     "m4a1": ["CII", "ITI", "P  "],
     "ak47": ["PII", "ITI", "P  "],
-    "m249": ["NII", "ITI", "P D"],
-    "aa12": ["DII", "GTI", "P  "],
+    "m249": ["YII", "ITO", "P V"],
+    "aa12": ["VII", "GTO", "P  "],
     "m14": ["III", "PTP", "  P"],
     "red_dot": [" R ", "IQI"],
     "scope": ["ISI"],

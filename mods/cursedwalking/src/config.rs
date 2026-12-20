@@ -101,6 +101,18 @@ pub struct Config {
     pub gunshots_heard: bool,
     /// Chance a military zombie drops ammo.
     pub military_ammo_drop: f64,
+
+    // -- Survival start and food variety
+    /// New players get a fire axe, bread, leather boots and a gas mask, once.
+    pub starting_kit: bool,
+    pub starting_bread: u32,
+    /// Eating the same food again and again fills less; different foods grant hearts.
+    pub food_variety_enabled: bool,
+    /// How many of the last foods eaten count as recent.
+    pub food_history: u32,
+    /// One extra heart for every this many different foods eaten.
+    pub food_hearts_every: u32,
+    pub food_max_bonus_hearts: u32,
 }
 
 impl Default for Config {
@@ -125,15 +137,15 @@ impl Default for Config {
             noise_block_break: 12.0,
             noise_explosion: 64.0,
             scaling_grace_days: 3,
-            health_per_day: 0.03,
-            damage_per_day: 0.02,
-            speed_per_day: 0.005,
+            health_per_day: 0.02,
+            damage_per_day: 0.015,
+            speed_per_day: 0.0025,
             max_health_bonus: 2.0,
             max_damage_bonus: 1.5,
             max_speed_bonus: 0.25,
             hordes_enabled: true,
-            horde_first_day: 3,
-            horde_interval_days: 3,
+            horde_first_day: 10,
+            horde_interval_days: 10,
             horde_base_size: 6,
             horde_growth: 2,
             horde_max_alive: 30,
@@ -157,6 +169,12 @@ impl Default for Config {
             headshot_multiplier: 1.5,
             gunshots_heard: true,
             military_ammo_drop: 0.35,
+            starting_kit: true,
+            starting_bread: 6,
+            food_variety_enabled: true,
+            food_history: 16,
+            food_hearts_every: 5,
+            food_max_bonus_hearts: 10,
         }
     }
 }
@@ -192,17 +210,17 @@ noise_explosion = 64.0
 
 # --- Difficulty scaling by days survived
 scaling_grace_days = 3
-health_per_day = 0.03
-damage_per_day = 0.02
-speed_per_day = 0.005
+health_per_day = 0.02
+damage_per_day = 0.015
+speed_per_day = 0.0025
 max_health_bonus = 2.0
 max_damage_bonus = 1.5
 max_speed_bonus = 0.25
 
 # --- Horde nights
 hordes_enabled = true
-horde_first_day = 3
-horde_interval_days = 3
+horde_first_day = 10
+horde_interval_days = 10
 horde_base_size = 6
 horde_growth = 2
 horde_max_alive = 30
@@ -233,6 +251,14 @@ gun_damage_multiplier = 1.0
 headshot_multiplier = 1.5         # a hit in the top quarter of a body
 gunshots_heard = true             # zombies come to gunfire (48 to 80 blocks by gun)
 military_ammo_drop = 0.35         # chance a military zombie drops ammo
+
+# --- Survival start and food variety
+starting_kit = true               # new players get a fire axe, bread, leather boots and a gas mask
+starting_bread = 6
+food_variety_enabled = true       # a food eaten often fills less; different foods grant hearts
+food_history = 16                 # how many of the last foods eaten count as recent
+food_hearts_every = 5             # one extra heart for every 5 different foods ever eaten
+food_max_bonus_hearts = 10
 "#;
 
 impl Config {
@@ -320,6 +346,12 @@ impl Config {
             "headshot_multiplier" => f(v, &mut self.headshot_multiplier),
             "gunshots_heard" => b(v, &mut self.gunshots_heard),
             "military_ammo_drop" => f(v, &mut self.military_ammo_drop),
+            "starting_kit" => b(v, &mut self.starting_kit),
+            "starting_bread" => u(v, &mut self.starting_bread),
+            "food_variety_enabled" => b(v, &mut self.food_variety_enabled),
+            "food_history" => u(v, &mut self.food_history),
+            "food_hearts_every" => u(v, &mut self.food_hearts_every),
+            "food_max_bonus_hearts" => u(v, &mut self.food_max_bonus_hearts),
             _ => false,
         }
     }
@@ -348,6 +380,8 @@ impl Config {
         self.noise_block_break = self.noise_block_break.clamp(0.0, 128.0);
         self.noise_explosion = self.noise_explosion.clamp(0.0, 128.0);
         self.horde_interval_days = self.horde_interval_days.max(1);
+        self.food_history = self.food_history.clamp(1, 256);
+        self.starting_bread = self.starting_bread.min(64);
         self.horde_wave_ticks = self.horde_wave_ticks.max(20);
         self.infection_ticks_to_death = self.infection_ticks_to_death.max(200);
         self.horde_min_radius = self.horde_min_radius.max(8.0);

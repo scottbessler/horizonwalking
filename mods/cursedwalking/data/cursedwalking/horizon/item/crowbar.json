@@ -1,0 +1,32 @@
+{
+  "template": "minecraft:iron_sword",
+  "components": {
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:attack_damage",
+        "id": "minecraft:base_attack_damage",
+        "amount": 5.0,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "type": "minecraft:attack_speed",
+        "id": "minecraft:base_attack_speed",
+        "amount": -2.6,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "type": "minecraft:attack_knockback",
+        "id": "cursedwalking:weapon_knockback",
+        "amount": 0.3,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ],
+    "minecraft:max_damage": 600,
+    "minecraft:repairable": {
+      "items": "minecraft:iron_ingot"
+    }
+  }
+}

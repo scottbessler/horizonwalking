@@ -11,7 +11,7 @@ later pull in any Java mods whose content Horizon can carry over.
 
 | Mod | Kind | What it does |
 | --- | --- | --- |
-| [`mods/cursedwalking`](mods/cursedwalking) | WebAssembly + content | The core loop, noise, special zombies, medical supplies and guns (slices 1 to 4, below) |
+| [`mods/cursedwalking`](mods/cursedwalking) | WebAssembly + content | The core loop, noise, special zombies, medical supplies, guns, melee weapons and food variety (slices 1 to 5, below) |
 
 ### Slice 1: core gameplay
 
@@ -19,8 +19,8 @@ later pull in any Java mods whose content Horizon can carry over.
 | --- | --- |
 | Zombies everywhere | Overworld monster cap raised to 110 (vanilla 70), and 80% of natural skeleton, creeper, spider and other hostile spawns refused, so zombies fill the cap. Zombies don't burn in daylight. |
 | Zombie variants | **Walker** (slow), **Runner** (+45% speed, −25% health), **Brute** (+150% health, +50% damage, armour, knockback resistance), **Military** (iron and chain armour). All have +16 follow range. |
-| Difficulty Scaling | From day 3, zombies gain +3% health, +2% damage and +0.5% speed per day, with caps. |
-| The Hordes | Every 3rd night from day 3: a warning at dusk, a boss bar, and waves every 30 s that spawn in a 24–40 block ring and hunt each player. Waves grow with every horde survived. |
+| Difficulty Scaling | From day 3, zombies gain +2% health, +1.5% damage and +0.25% speed per day. As in the pack, it stops at about day 100: triple health, 2.5× damage, +25% speed. |
+| The Hordes | Every 10th night from day 10, as in the pack: a warning at dusk, a boss bar, and waves every 30 s that spawn in a 24–40 block ring and hunt each player. Waves grow with every horde survived. |
 | Infection | A damaging zombie hit has a 15% chance to infect. Over one in-game day it goes Bitten → Fever → Delirium → Turning, piling on hunger, weakness, slowness, nausea and finally wither. If it kills you, a zombie with your name rises where you fell. |
 | Cure | **Antidote**: shapeless recipe from a glass bottle, golden carrot, fermented spider eye and glistering melon slice. Drink it to cure the infection. |
 
@@ -84,9 +84,48 @@ Guns play like the pack's gun mod, Timeless and Classics Zero:
   `mods/cursedwalking/tools/gen_guns.py`. Edit and rerun it rather than editing the JSON or
   PNG files by hand.
 
+### Slice 5: survival start, melee weapons, food variety
+
+| Cursed Walking feature | Here |
+| --- | --- |
+| Starting kit | A new player wakes wearing a **Gas Mask** and leather boots, with a **Fire Axe** and 6 bread, once per player. A player who quit on the death screen gets it after respawning. |
+| Melee weapons (Marbled's Arsenal in the pack) | Original weapons in the same spirit, crafted on a crafting table (see the table below). |
+| Gas Mask | A helmet with 1 armour and its own worn look. Crafted from leather, wool, glass panes, an iron ingot and charcoal. |
+| Food variety (Spice of Life: Apple Pie in the pack) | Of your last 16 foods, the third of the same kind fills 75%, then 50%, 25% and 10%, and the action bar says so. Every 5 different foods you have ever eaten grant a lasting extra heart, up to 10, kept through death. |
+
+| Weapon | Damage | Attacks a second | Durability | Recipe |
+| --- | --- | --- | --- | --- |
+| **Fire Axe** | 9 | 0.9 | 400 | iron ingots, sticks, red dye |
+| **Machete** | 6.5 | 1.8 | 350 | 2 iron ingots and a stick, diagonal |
+| **Baseball Bat** | 5.5 (+1 knockback) | 1.3 | 200 | 2 logs and a stick, diagonal |
+| **Spiked Bat** | 7 (+0.8 knockback) | 1.2 | 260 | a baseball bat and 3 iron nuggets |
+| **Crowbar** | 6 | 1.4 | 600 | 4 iron ingots |
+| **Sledgehammer** | 12 (+1.5 knockback) | 0.6 | 500 | an iron block on 2 sticks |
+| **Katana** | 8 | 1.7 | 1200 | 2 diamonds, a stick and leather |
+
+The art is drawn by `mods/cursedwalking/tools/gen_survival.py`, which reuses the gun generator's
+helpers. Edit and rerun it rather than editing the files it writes.
+
+### Slice 6: the Void
+
+| Cursed Walking feature | Here |
+| --- | --- |
+| The Void, a dark dimension under the world | `cursedwalking:void`: vast dark caverns between a bedrock floor and roof, with no sky, sun or beds. Zombies roam it. |
+| Entering at 0, -64, 0 | The bedrock under the world's centre is kept open. Fall through it and you land in a small chamber at the Void's centre, with 10 s of slow falling. |
+| Leaving by building up | Dig or build up to y 116, just under the Void's roof, and you come back out on the Overworld's ground above (or high up, slow falling, if that ground isn't loaded yet). |
+| Lavendite, Onyx, Bismuth ores | Only in the Void, in small clusters in its stone. **Lavendite** (iron pickaxe; y -40 to 100) is the commonest, **Onyx** (iron pickaxe; below y 24) next, **Bismuth** (diamond pickaxe; below y -20) rare. Silk touch and fortune work. Raw bismuth smelts into ingots. |
+| Advanced guns from Void materials | The Desert Eagle and Vector need lavendite and onyx, and the M249 and AA-12 need bismuth, lavendite or onyx too. |
+| Bismuth armour | Slightly better than netherite: 24 armour and 16 toughness for the set (netherite: 20 and 12), 15% knockback resistance a piece. Bismuth ingots with a netherite scrap in each piece. |
+
+In this Horizon build a wasm mod can't run a chunk generator of its own or ship worldgen data,
+only name the game's. So the Void's terrain is the game's `caves` noise settings, and the mod
+places the ores as each new Void chunk loads. A native mod could give it terrain of its own.
+The art is drawn by `mods/cursedwalking/tools/gen_void.py`.
+
 ### Not yet (later slices)
 
-Zombies drawn to light, thirst, a gunsmith table, gun sounds of their own, vehicles, ruined cities, and a pack definition that pulls in
+Ruined cities and underground labyrinths, scarcer chest loot,
+zombies drawn to light, a gunsmith table, gun sounds of their own, Create-style machines and trains, and a pack definition that pulls in
 carried-over content mods.
 
 ## Status
@@ -142,6 +181,28 @@ Slice 4 was checked the same way:
 - Out of ammo: "Empty: press R to reload", and "No 7.62mm rounds to load".
 - 20 military zombies dropped 5 stacks of shells and 7.62mm rounds.
 
+Slice 5 was checked the same way:
+
+- Starting kit: in a fresh world the player woke wearing the gas mask and boots, with the fire
+  axe and 6 bread. After death and respawn there was no second kit.
+- Food variety: five breads in a row filled 5, 5, 4, 3 and 1 food points, and from the third
+  the action bar read "Bread is getting old: 75% as filling", then 50% and 25%.
+- Hearts: after bread, an apple, a carrot, a cookie and a baked potato, max health went from 20
+  to 22, and it was still 22 after death.
+- Weapons: one full-strength hit on a zombie (2 armour) did 8.9 (fire axe), 6.4 (machete), 5.4
+  (bat), 6.9 (spiked bat), 5.9 (crowbar), 11.8 (sledgehammer) and 7.9 (katana).
+- Screenshots showed every icon in the hotbar, the sledgehammer in hand, and the gas mask worn.
+
+Slice 6 was checked the same way:
+
+- Entrance: the bedrock at 0, -64, 0 was gone. Falling through the hole put the player in the
+  Void's centre chamber at full health, with "You fall into the Void".
+- Ores: in fresh Void chunks, a 49 by 49 column from y -60 to 112 held 1394 lavendite, 530
+  onyx and 75 bismuth ore blocks.
+- Exit: climbing to y 117 put the player back in the Overworld on the ground at the same x and
+  z, with "You climb out of the Void".
+- Bismuth armour: the full set gave 24 armour and 16 toughness, and showed its worn look.
+
 To move to a newer Horizon, run `cargo horizon-mod update --horizon <build>` and rebuild. Handle
 methods differ between builds.
 
@@ -163,7 +224,7 @@ cargo horizon-mod build --wasm  # -> target/horizon-mod/cursedwalking.hmod
 3. Add the line `mod.cursedwalking:true` to `horizon-mods.txt`.
 4. Start the instance and make a new world.
 
-Handy for testing: `/time set 84500` jumps to just before dusk on day 3, the first horde night.
+Handy for testing: `/time set 252500` jumps to just before dusk on day 10, the first horde night.
 For a quick infection test, set `infection_chance = 1.0` and `infection_ticks_to_death = 1200` in
 the config.
 
@@ -175,7 +236,7 @@ An isolated game folder keeps tests away from your own saves:
 ```sh
 HORIZON_HOME=/tmp/hzn/home horizon-ctl --socket /tmp/hzn/ctl.sock launch \
   --world CWTest --seed 42 --wait --game-dir /tmp/hzn/game
-horizon-ctl --socket /tmp/hzn/ctl.sock command 'time set 84500'
+horizon-ctl --socket /tmp/hzn/ctl.sock command 'time set 252500'
 horizon-ctl --socket /tmp/hzn/ctl.sock entities 64 zombie
 ```
 
@@ -193,5 +254,8 @@ Put the `.hmod` in `/tmp/hzn/game/horizon-mods/`, and `mod.cursedwalking:true` i
 - `mods/cursedwalking/src/guns.rs` holds the gun specs, attachments and ballistics (unit-tested).
 - `mods/cursedwalking/src/gunplay.rs` is the server side of guns: firing, reloading, fitting.
 - `mods/cursedwalking/src/gunclient.rs` is the client side: trigger, aim, recoil, zoom and HUD.
+- `mods/cursedwalking/src/survival.rs` holds the starting kit and food variety.
+- `mods/cursedwalking/src/void.rs` holds the Void: its settings, entrance, travel and ore placement.
+- `mods/cursedwalking/tools/gen_void.py` draws the Void's ores and Bismuth armour and writes their blocks, items, loot and recipes.
 - `mods/cursedwalking/tools/gen_guns.py` draws the gun art and writes the gun items, models and recipes.
 - `mods/cursedwalking/data`, `assets` hold the items, recipes, models, textures and names.

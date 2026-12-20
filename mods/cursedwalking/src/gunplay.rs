@@ -295,7 +295,7 @@ fn fire(host: &mut dyn ServerHost, state: &mut State, player: PlayerRef, aiming:
         e.hurt(host, BULLET, amount, Some(shooter), Some(shooter));
     }
     if state.cfg.noise_enabled && state.cfg.gunshots_heard {
-        state.noises.push((level.dimension_id().to_owned(), eye, stats.noise));
+        state.noises.push((crate::level_name(&*host, level), eye, stats.noise));
     }
 }
 

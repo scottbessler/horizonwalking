@@ -2,13 +2,14 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "pattern": [
-    "DII",
-    " TI"
+    "VII",
+    " TO"
   ],
   "key": {
-    "D": "minecraft:diamond",
     "I": "minecraft:iron_ingot",
-    "T": "minecraft:tripwire_hook"
+    "O": "cursedwalking:onyx",
+    "T": "minecraft:tripwire_hook",
+    "V": "cursedwalking:lavendite"
   },
   "result": {
     "id": "cursedwalking:desert_eagle",

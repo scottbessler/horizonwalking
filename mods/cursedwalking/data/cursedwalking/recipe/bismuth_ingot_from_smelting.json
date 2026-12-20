@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "ingredient": "cursedwalking:raw_bismuth",
+  "result": {
+    "id": "cursedwalking:bismuth_ingot"
+  },
+  "experience": 1.0,
+  "cookingtime": 200
+}

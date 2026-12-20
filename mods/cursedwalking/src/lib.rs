@@ -28,6 +28,8 @@ mod gunclient;
 mod gunplay;
 mod guns;
 mod rules;
+mod survival;
+mod void;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{LazyLock, Mutex, OnceLock};
@@ -42,7 +44,7 @@ use mod_api::{
     TooltipEvent, ShouldCauseReequipAnimationEvent, KeyRegistration, KeyConflictContext,
     ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, EntityJoinLevelEvent, EntityRef,
     EquipmentSlot, Holder, HostSide, Hooks, Identifier, ItemStack, LevelLoadEvent, LevelRef,
-    LevelTickPostEvent, LivingDamagePostEvent, LivingDeathEvent, LivingEntityUseItemFinishEvent,
+    LevelTickPostEvent, LivingDamagePostEvent, LivingDeathEvent, LivingEntityUseItemFinishEvent, LivingEntityUseItemStartEvent, FoodLevelChangedEvent, PlayerLoggedInEvent, ChunkLoadEvent,
     MobSpawnPlacementCheckEvent, ModifierLifetime, PlayerRef, PlayerRespawnedEvent,
     RegisterConfigsEvent, ServerHost, Host, LevelRandomHost, LivingRef, GameMode, Heightmap, SpawnCheck, SpawnReason, Tag, Text, Flow,
 };
@@ -124,6 +126,15 @@ struct State {
     /// The game time each player's gun may fire again.
     next_shot: HashMap<u128, i64>,
     reloads: Vec<gunplay::Reload>,
+    /// The item each player last started using, so a rise in their food level can be put
+    /// down to it.
+    eating: HashMap<u128, String>,
+    /// Server ticks since the mod loaded, for work done every few ticks.
+    ticks: u64,
+    /// New Void chunks still to get their ores.
+    void_chunks: Vec<[i32; 2]>,
+    /// Players who reached a level before its ground loaded, waiting to be put on it.
+    void_landing: Vec<u128>,
 }
 
 #[derive(Clone)]
@@ -155,6 +166,7 @@ impl Hooks for Mod {
                     .context(KeyConflictContext::InGame),
             );
         }
+        r.register_dimension("void", void::settings());
         let (server, client) = gunplay::handlers();
         r.payload_handlers().registrar("1").play_bidirectional(gunplay::channel(), server, Some(client));
     }
@@ -188,8 +200,33 @@ impl Hooks for Mod {
         if !matches!(event.phase, mod_api::ServerTickPhase::ServerTickEnd { world_running: true }) {
             return;
         }
-        if let Ok(mut state) = STATE.try_lock() {
-            gunplay::tick_reloads(host, &mut state);
+        let (tick, mut landing, chunks) = match STATE.try_lock() {
+            Ok(mut state) => {
+                gunplay::tick_reloads(host, &mut state);
+                state.ticks += 1;
+                let n = state.void_chunks.len().min(4);
+                (state.ticks, std::mem::take(&mut state.void_landing), state.void_chunks.drain(..n).collect::<Vec<_>>())
+            }
+            Err(_) => return,
+        };
+        for chunk in chunks {
+            void::place_ores(host, chunk);
+        }
+        if tick % 5 == 0 {
+            void::move_players(host, &mut landing);
+        }
+        if tick % 100 == 0 {
+            void::open_entrance(host);
+        }
+        STATE.lock().unwrap().void_landing.extend(landing);
+    }
+
+    /// A new Void chunk gets its ores on a later tick, as the hook asks.
+    fn chunk_load(&self, _host: &mut dyn ServerHost, event: &mut ChunkLoadEvent<'_>) {
+        if event.new && event.dimension == void::DIMENSION {
+            if let Ok(mut state) = STATE.try_lock() {
+                state.void_chunks.push(event.chunk);
+            }
         }
     }
 
@@ -297,7 +334,8 @@ impl Hooks for Mod {
         raise_the_dead(host, &mut state, level);
         hear_noises(host, &mut state, level);
         // A blast hurts and kills, and those hooks take the state: let go of it first.
-        let dim = level.dimension_id();
+        let dim = level_name(&*host, level);
+        let dim = dim.as_str();
         let (blasts, later): (Vec<_>, Vec<_>) = std::mem::take(&mut state.blasts).into_iter().partition(|(d, _)| d == dim);
         state.blasts = later;
         let blast = (state.cfg.bloater_blast as f32, state.cfg.bloater_breaks_blocks);
@@ -306,7 +344,7 @@ impl Hooks for Mod {
             burst(host, level, at, blast.0, blast.1);
         }
         let mut state = STATE.lock().unwrap();
-        if level.dimension_id() != OVERWORLD {
+        if level_name(&*host, level) != OVERWORLD {
             return;
         }
         let Some(day_time) = level.day_time(&*host) else { return };
@@ -344,7 +382,7 @@ impl Hooks for Mod {
             let Some(entity) = host.entity(event.entity) else { return Flow::Continue };
             if has_tag(&*host, entity, Variant::Bloater.tag()) {
                 if let (Some(at), Some(level)) = (entity.position(&*host), entity.level(&*host)) {
-                    STATE.lock().unwrap().blasts.push((level.dimension_id().to_owned(), at));
+                    STATE.lock().unwrap().blasts.push((level_name(&*host, level), at));
                 }
             }
             return Flow::Continue;
@@ -373,7 +411,78 @@ impl Hooks for Mod {
 
     fn player_respawned(&self, host: &mut dyn ServerHost, event: &mut PlayerRespawnedEvent<'_>) {
         let _ = INFECTION.set(&mut *host, Holder::Player(event.player), 0);
-        STATE.lock().unwrap().told_stage.remove(&event.player);
+        let cfg = {
+            let mut state = STATE.lock().unwrap();
+            state.told_stage.remove(&event.player);
+            state.cfg.clone()
+        };
+        if let Some(player) = host.player(event.player) {
+            survival::starting_kit(host, &cfg, player);
+            survival::apply_hearts(host, &cfg, player);
+        }
+    }
+
+    // ------------------------------------------------------------ survival start, food variety
+
+    fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
+        let cfg = STATE.lock().unwrap().cfg.clone();
+        if let Some(player) = host.player(event.player) {
+            survival::starting_kit(host, &cfg, player);
+            survival::apply_hearts(host, &cfg, player);
+        }
+    }
+
+    /// Notes what a player starts using: if their food level rises, it was this they ate.
+    fn living_entity_use_item_start(&self, host: HostSide, event: &mut LivingEntityUseItemStartEvent<'_>) -> Flow {
+        let HostSide::Server(host) = host else { return Flow::Continue };
+        if event.entity.is_some() {
+            return Flow::Continue;
+        }
+        if let Some(player) = host.players().acting_player() {
+            let item = event.stack.item().id(&*host).to_string();
+            if let Ok(mut state) = STATE.try_lock() {
+                state.eating.insert(player.uuid(), item);
+            }
+        }
+        Flow::Continue
+    }
+
+    /// A food eaten often fills less, and a new one counts towards an extra heart.
+    fn food_level_changed(&self, host: &mut dyn ServerHost, event: &mut FoodLevelChangedEvent<'_>) -> Flow {
+        if event.to <= event.from {
+            return Flow::Continue;
+        }
+        let (cfg, food) = {
+            let Ok(mut state) = STATE.try_lock() else { return Flow::Continue };
+            if !state.cfg.food_variety_enabled {
+                return Flow::Continue;
+            }
+            let Some(food) = state.eating.remove(&event.player) else { return Flow::Continue };
+            (state.cfg.clone(), food)
+        };
+        let holder = Holder::Player(event.player);
+        let mut log = survival::FOOD.get(&mut *host, holder).unwrap_or_default();
+        let meal = log.eat(&food, cfg.food_history as usize);
+        let different = log.eaten.len();
+        let _ = survival::FOOD.set(&mut *host, holder, log);
+        let factor = survival::variety_factor(meal.repeats);
+        event.to = survival::scaled_level(event.from, event.to, factor);
+        let Some(player) = host.player(event.player) else { return Flow::Continue };
+        if factor < 1.0 {
+            let pct = Text::literal(format!("{}", (factor * 100.0).round() as i32));
+            let _ = player.action_bar(host, Text::translate("cursedwalking.food.tired", vec![survival::food_name(&food), pct]));
+        }
+        if meal.new {
+            let (every, most) = (cfg.food_hearts_every, cfg.food_max_bonus_hearts);
+            let hearts = survival::bonus_hearts(different, every, most);
+            if hearts > survival::bonus_hearts(different - 1, every, most) {
+                survival::apply_hearts(host, &cfg, player);
+                let _ = player.tell(host, Text::literal(format!(
+                    "A varied diet makes you hardier: +1 heart ({hearts} from {different} different foods)."
+                )));
+            }
+        }
+        Flow::Continue
     }
 
     /// Drinking the antidote cures the infection (applied on the next tick, with a server host).
@@ -740,7 +849,7 @@ fn spawn_wave(host: &mut dyn ServerHost, state: &mut State, level: LevelRef, pla
 fn surface_y(host: &dyn ServerHost, level: LevelRef, x: f64, z: f64) -> Option<f64> {
     let column = (x.floor() as i32, z.floor() as i32);
     let heights = host
-        .surface_heights(level.dimension_id(), &[column], Heightmap::MotionBlockingNoLeaves)
+        .surface_heights(&level_name(host, level), &[column], Heightmap::MotionBlockingNoLeaves)
         .ok()?;
     heights.first().copied().flatten().map(|h| h as f64)
 }
@@ -828,7 +937,8 @@ fn clear_infection_effects(host: &mut dyn ServerHost, player: PlayerRef) {
 
 /// Raises the zombies of infected players who died, in the level that is now ticking.
 fn raise_the_dead(host: &mut dyn ServerHost, state: &mut State, level: LevelRef) {
-    let dim = level.dimension_id();
+    let dim = level_name(&*host, level);
+    let dim = dim.as_str();
     let (here, later): (Vec<_>, Vec<_>) = std::mem::take(&mut state.pending_risen).into_iter().partition(|(_, d, _)| d == dim);
     state.pending_risen = later;
     for (pos, _, name) in here {
@@ -842,6 +952,12 @@ fn raise_the_dead(host: &mut dyn ServerHost, state: &mut State, level: LevelRef)
     }
 }
 
+/// A level's dimension id. `LevelRef::dimension_id` knows only the game's own dimensions, and
+/// panics on a mod's, such as the Void; the host knows them all.
+pub(crate) fn level_name(host: &dyn Host, level: LevelRef) -> String {
+    level.dimension().id(host).unwrap_or_default()
+}
+
 fn has_tag(host: &dyn Host, entity: EntityRef, tag: &str) -> bool {
     entity.tags(host).is_some_and(|t| t.iter().any(|t| t == tag))
 }
@@ -850,7 +966,8 @@ fn has_tag(host: &dyn Host, entity: EntityRef, tag: &str) -> bool {
 
 /// Zombies that hear a noise and have nothing better to do walk over to look.
 fn hear_noises(host: &mut dyn ServerHost, state: &mut State, level: LevelRef) {
-    let dim = level.dimension_id();
+    let dim = level_name(&*host, level);
+    let dim = dim.as_str();
     let (here, later): (Vec<_>, Vec<_>) = std::mem::take(&mut state.noises).into_iter().partition(|(d, _, _)| d == dim);
     state.noises = later;
     for (_, at, radius) in here {

@@ -1,0 +1,37 @@
+{
+  "template": "minecraft:netherite_helmet",
+  "rarity": "epic",
+  "components": {
+    "minecraft:equippable": {
+      "slot": "head",
+      "asset_id": "cursedwalking:bismuth",
+      "equip_sound": "minecraft:item.armor.equip_netherite"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "minecraft:armor.helmet",
+        "amount": 4.0,
+        "operation": "add_value",
+        "slot": "head"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "minecraft:armor.helmet",
+        "amount": 4.0,
+        "operation": "add_value",
+        "slot": "head"
+      },
+      {
+        "type": "minecraft:knockback_resistance",
+        "id": "minecraft:armor.helmet",
+        "amount": 0.15,
+        "operation": "add_value",
+        "slot": "head"
+      }
+    ],
+    "minecraft:repairable": {
+      "items": "cursedwalking:bismuth_ingot"
+    }
+  }
+}

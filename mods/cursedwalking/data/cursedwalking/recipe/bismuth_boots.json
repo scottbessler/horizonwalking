@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "N N",
+    "Y Y"
+  ],
+  "key": {
+    "N": "minecraft:netherite_scrap",
+    "Y": "cursedwalking:bismuth_ingot"
+  },
+  "result": {
+    "id": "cursedwalking:bismuth_boots",
+    "count": 1
+  }
+}

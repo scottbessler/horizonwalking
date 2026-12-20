@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "Y Y",
+    "YNY",
+    "YYY"
+  ],
+  "key": {
+    "N": "minecraft:netherite_scrap",
+    "Y": "cursedwalking:bismuth_ingot"
+  },
+  "result": {
+    "id": "cursedwalking:bismuth_chestplate",
+    "count": 1
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "template": "minecraft:netherite_boots",
+  "rarity": "epic",
+  "components": {
+    "minecraft:equippable": {
+      "slot": "feet",
+      "asset_id": "cursedwalking:bismuth",
+      "equip_sound": "minecraft:item.armor.equip_netherite"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "minecraft:armor.boots",
+        "amount": 4.0,
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "minecraft:armor.boots",
+        "amount": 4.0,
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "type": "minecraft:knockback_resistance",
+        "id": "minecraft:armor.boots",
+        "amount": 0.15,
+        "operation": "add_value",
+        "slot": "feet"
+      }
+    ],
+    "minecraft:repairable": {
+      "items": "cursedwalking:bismuth_ingot"
+    }
+  }
+}

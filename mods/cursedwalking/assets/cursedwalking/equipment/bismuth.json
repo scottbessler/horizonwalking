@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "cursedwalking:bismuth"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "cursedwalking:bismuth"
+      }
+    ]
+  }
+}
