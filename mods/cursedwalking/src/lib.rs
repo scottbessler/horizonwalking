@@ -8,6 +8,11 @@
 //! - **Infection**: zombie hits can infect; it worsens over a day and kills, and the dead rise.
 //!   The antidote (`cursedwalking:antidote`) cures it.
 //!
+//! Slice 2:
+//! - **Noise**: zombies walk towards blocks being broken and explosions.
+//! - **Special zombies**: screamers call the others, bloaters burst, juggernauts soak up hits.
+//! - **Medical supplies**: bandages and medkits, crafted or found in chests with antidotes.
+//!
 //! The rules live in [`rules`] and [`config`] as pure functions; this file wires them to hooks.
 
 mod config;
@@ -18,12 +23,14 @@ use std::sync::Mutex;
 
 use mod_api::{
     self, ActiveEffect, AttachmentCodec, AttachmentError, AttachmentType,
-    AttributeModifier, AttributeOperation, BossBarColor, BossBarRef, Compound, Config as ApiConfig,
+    AttributeModifier, AttributeOperation, BossBarColor, BossBarRef, BreakBlockEvent, Compound,
+    Config as ApiConfig, ContainerLootFilledEvent, ExplosionDetonateEvent, ExplosionInteraction,
+    ExplosionSettings, ItemKey, LevelHost,
     ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, EntityJoinLevelEvent, EntityRef,
     EquipmentSlot, Holder, HostSide, Hooks, Identifier, ItemStack, LevelLoadEvent, LevelRef,
-    LevelTickPostEvent, EntityTickPreEvent, LivingDamagePostEvent, LivingDeathEvent, LivingEntityUseItemFinishEvent,
-    MobCategory, MobSpawnPlacementCheckEvent, ModifierLifetime, PlayerRef, PlayerRespawnedEvent,
-    RegisterConfigsEvent, ServerHost, Host, LevelRandomHost, LivingRef, ConsoleLevel, GameMode, Heightmap, SpawnCheck, SpawnReason, Tag, Text, Flow,
+    LevelTickPostEvent, LivingDamagePostEvent, LivingDeathEvent, LivingEntityUseItemFinishEvent,
+    MobSpawnPlacementCheckEvent, ModifierLifetime, PlayerRef, PlayerRespawnedEvent,
+    RegisterConfigsEvent, ServerHost, Host, LevelRandomHost, LivingRef, GameMode, Heightmap, SpawnCheck, SpawnReason, Tag, Text, Flow,
 };
 
 use config::Config;
@@ -35,6 +42,8 @@ const OVERWORLD: &str = "minecraft:overworld";
 const READY_TAG: &str = "cursedwalking.ready";
 const HORDE_TAG: &str = "cursedwalking.horde";
 const ANTIDOTE: &str = "cursedwalking:antidote";
+const BANDAGE: &str = "cursedwalking:bandage";
+const MEDKIT: &str = "cursedwalking:medkit";
 const BOSS_BAR_ID: &str = "cursedwalking:horde";
 
 /// Ticks an infection has run on a player; 0 when healthy. Saved with the player.
@@ -66,8 +75,8 @@ struct State {
     pending_bites: Vec<(i32, i32)>,
     /// Infected players who died: where to raise their zombie, and its name.
     pending_risen: Vec<([f64; 3], String, String)>,
-    /// Players cured since the last tick (entity ids).
-    pending_cures: Vec<i32>,
+    /// Players who drank the antidote since the last tick.
+    pending_cures: Vec<u128>,
     /// The horde night running, if any, and its boss bar.
     horde: Option<u32>,
     boss_bar: Option<BossBarRef>,
@@ -75,10 +84,22 @@ struct State {
     horde_mobs: HashMap<u128, HashSet<u32>>,
     /// Game time of the last horde wave tonight.
     last_wave: Option<i64>,
+    /// Zombies near players, refreshed every second, that the sun may not burn.
+    near_zombies: Vec<EntityRef>,
     /// Last day the horde warning went out.
     warned_day: i64,
     /// Last stage each player was told about.
     told_stage: HashMap<u128, Stage>,
+    /// Players who used a medkit since the last tick.
+    pending_treatments: Vec<u128>,
+    /// Sounds zombies will walk towards: dimension, where, how far it carries.
+    noises: Vec<(String, [f64; 3], f64)>,
+    /// Bloaters that died since the last tick: dimension and where.
+    blasts: Vec<(String, [f64; 3])>,
+    /// When each screamer last screamed (game time), by entity id.
+    screamed: HashMap<u32, i64>,
+    /// Bandage, medkit and antidote, looked up once the server has started.
+    loot_keys: Option<[ItemKey; 3]>,
 }
 
 impl State {
@@ -110,9 +131,18 @@ impl Hooks for Mod {
         if event.dimension != OVERWORLD {
             return;
         }
-        let cap = self.state.lock().unwrap().cfg.monster_cap;
+        let keys = [BANDAGE, MEDKIT, ANTIDOTE].map(|id| Identifier::parse(id).ok().and_then(|id| host.item_key(&id)));
+        let mut state = self.state.lock().unwrap();
+        if let [Some(a), Some(b), Some(c)] = keys {
+            state.loot_keys = Some([a, b, c]);
+        }
+        let cap = state.cfg.monster_cap;
+        drop(state);
         if let Some(level) = host.level(OVERWORLD) {
-            level.set_spawn_limit(host, MobCategory::Monster, cap);
+            if let Some(mut limits) = level.spawn_limits(&*host) {
+                limits.monster = cap;
+                level.set_spawn_limits(host, limits);
+            }
         }
     }
 
@@ -143,6 +173,8 @@ impl Hooks for Mod {
         let Ok(mut state) = self.state.try_lock() else { return Flow::Continue };
         if let Some(entity) = host.entity(event.entity) {
             setup_zombie(host, &mut state, entity);
+            // Shade it from its first tick, before the once-a-second scan finds it.
+            state.near_zombies.push(entity);
         }
         Flow::Continue
     }
@@ -157,40 +189,32 @@ impl Hooks for Mod {
         state.rng(game_time);
 
         raise_the_dead(host, &mut state, level);
+        hear_noises(host, &mut state, level);
+        // A blast hurts and kills, and those hooks take the state: let go of it first.
+        let dim = level.dimension_id();
+        let (blasts, later): (Vec<_>, Vec<_>) = std::mem::take(&mut state.blasts).into_iter().partition(|(d, _)| d == dim);
+        state.blasts = later;
+        let blast = (state.cfg.bloater_blast as f32, state.cfg.bloater_breaks_blocks);
+        drop(state);
+        for (_, at) in blasts {
+            burst(host, level, at, blast.0, blast.1);
+        }
+        let mut state = self.state.lock().unwrap();
         if level.dimension_id() != OVERWORLD {
             return;
         }
         let Some(day_time) = level.day_time(&*host) else { return };
         if game_time % 20 == 0 {
+            state.near_zombies = if state.cfg.zombies_ignore_sun {
+                zombies_near_players(&*host, level, 96.0)
+            } else {
+                Vec::new()
+            };
             hordes(host, &mut state, level, game_time, day_time);
             infection(host, &mut state);
+            screamers(host, &mut state, game_time);
         }
-    }
-
-    /// Vanilla zombies burn in daylight; these don't. The sun sets a zombie alight during its
-    /// tick, so putting the fire out before its next tick (before fire damage) cancels the burn.
-    /// Fire at night, or out of the sky's sight, is somebody else's and is left alone.
-    fn entity_tick_pre(&self, host: &mut dyn ServerHost, event: &mut EntityTickPreEvent<'_>) -> Flow {
-        if !rules::is_zombie(event.kind) {
-            return Flow::Continue;
-        }
-        if !self.state.try_lock().is_ok_and(|s| s.cfg.zombies_ignore_sun) {
-            return Flow::Continue;
-        }
-        let Some(entity) = host.entity(event.entity) else { return Flow::Continue };
-        if entity.is_on_fire(&*host) != Some(true) || entity.is_in_lava(&*host) == Some(true) {
-            return Flow::Continue;
-        }
-        let Some(level) = host.level(event.dimension) else { return Flow::Continue };
-        let daytime = level.day_time(&*host).is_some_and(|t| rules::time_of_day(t) < rules::NIGHT_START);
-        let under_sky = entity.position(&*host).is_some_and(|p| {
-            level.can_see_sky(&*host, [p[0].floor() as i32, (p[1] + 1.0).floor() as i32, p[2].floor() as i32])
-                == Some(true)
-        });
-        if daytime && under_sky {
-            entity.clear_fire(host);
-        }
-        Flow::Continue
+        shade_zombies(host, &state.near_zombies, level, day_time);
     }
 
     // ------------------------------------------------------------ infection
@@ -208,6 +232,16 @@ impl Hooks for Mod {
 
     /// An infected player who dies rises as a zombie with their name.
     fn living_death(&self, host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) -> Flow {
+        if rules::is_zombie(event.kind) {
+            // A bloater bursts; the tick sets the blast off once this death has finished.
+            let Some(entity) = host.entity(event.entity) else { return Flow::Continue };
+            if has_tag(&*host, entity, Variant::Bloater.tag()) {
+                if let (Some(at), Some(level)) = (entity.position(&*host), entity.level(&*host)) {
+                    self.state.lock().unwrap().blasts.push((level.dimension_id().to_owned(), at));
+                }
+            }
+            return Flow::Continue;
+        }
         if event.kind != "minecraft:player" {
             return Flow::Continue;
         }
@@ -238,24 +272,89 @@ impl Hooks for Mod {
     /// Drinking the antidote cures the infection (applied on the next tick, with a server host).
     fn living_entity_use_item_finish(&self, host: HostSide, event: &mut LivingEntityUseItemFinishEvent<'_>) {
         let HostSide::Server(host) = host else { return };
-        let Some(entity) = event.entity else { return };
-        if event.stack.item().id(&*host) == ANTIDOTE {
-            self.state.lock().unwrap().pending_cures.push(entity);
+        let item = event.stack.item().id(&*host);
+        if item != ANTIDOTE && item != MEDKIT {
+            return;
+        }
+        // `entity` is a mob's id; for a player it is None and the acting player is the drinker.
+        let player = match event.entity {
+            Some(id) => player_by_entity(&*host, id),
+            None => host.players().acting_player(),
+        };
+        if let Some(player) = player {
+            let mut state = self.state.lock().unwrap();
+            if item == ANTIDOTE {
+                state.pending_cures.push(player.uuid());
+            } else {
+                state.pending_treatments.push(player.uuid());
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ noise
+
+    /// A player breaking a block is heard by zombies nearby.
+    fn break_block(&self, host: &mut dyn ServerHost, event: &mut BreakBlockEvent<'_>) -> Flow {
+        if event.cancelled {
+            return Flow::Continue;
+        }
+        let Some(dim) = host.players().acting_player().and_then(|p| p.dimension(&*host)) else {
+            return Flow::Continue;
+        };
+        let Ok(mut state) = self.state.try_lock() else { return Flow::Continue };
+        if state.cfg.noise_enabled && state.cfg.noise_block_break > 0.0 {
+            let at = event.pos.map(|c| c as f64 + 0.5);
+            let radius = state.cfg.noise_block_break;
+            state.noises.push((dim.to_string(), at, radius));
+        }
+        Flow::Continue
+    }
+
+    /// An explosion is heard from far away.
+    fn explosion_detonate(&self, _host: &mut dyn ServerHost, event: &mut ExplosionDetonateEvent<'_>) {
+        let Ok(mut state) = self.state.try_lock() else { return };
+        if state.cfg.noise_enabled && state.cfg.noise_explosion > 0.0 {
+            let radius = state.cfg.noise_explosion;
+            state.noises.push((event.dimension.to_owned(), event.center, radius));
+        }
+    }
+
+    // ------------------------------------------------------------ loot
+
+    /// Freshly filled chests can hold medical supplies.
+    fn container_loot_filled(&self, _level: &dyn LevelHost, event: &mut ContainerLootFilledEvent<'_>) {
+        if !event.context.table.contains(":chests/") {
+            return;
+        }
+        let Ok(mut state) = self.state.try_lock() else { return };
+        let (cfg, Some(keys)) = (state.cfg.clone(), state.loot_keys) else { return };
+        if !cfg.loot_enabled {
+            return;
+        }
+        let o = event.context.origin;
+        let seed = rules::pos_hash([o[0] as i32, o[1] as i32, o[2] as i32], 0x100D) as i64;
+        let rng = state.rng(seed);
+        for (key, chance, most) in [(keys[0], cfg.loot_bandage, 3), (keys[1], cfg.loot_medkit, 1), (keys[2], cfg.loot_antidote, 1)] {
+            if rng.chance(chance) {
+                let count = 1 + (rng.next_u64() % most) as u32;
+                if let Some(stack) = ItemStack::new(key, count) {
+                    event.drops.push(stack);
+                }
+            }
         }
     }
 }
 
 impl Mod {
-    fn load_config(&self, mut host: HostSide, mod_id: &str, text: &str) {
+    fn load_config(&self, _host: HostSide, mod_id: &str, text: &str) {
         if mod_id != MOD_ID {
             return;
         }
         let (cfg, bad) = Config::parse(text);
         if !bad.is_empty() {
             let line = format!("ignored config entries: {}", bad.join(", "));
-            if let HostSide::Server(h) = &mut host {
-                let _ = h.messages().console_log(MOD_ID, ConsoleLevel::Warn, &line);
-            }
+            // This SDK build has no mod console log; stderr reaches the game log.
+            eprintln!("[{MOD_ID}] {line}");
         }
         self.state.lock().unwrap().cfg = cfg;
     }
@@ -273,7 +372,7 @@ fn setup_zombie(host: &mut dyn ServerHost, state: &mut State, entity: EntityRef)
         .and_then(|l| l.day_time(&*host))
         .map_or(0, rules::day_number);
     let cfg = state.cfg.clone();
-    let variant = rules::roll_variant(&cfg, state.rng(day));
+    let variant = rules::roll_variant(&cfg, state.rng(day), day);
     let v = variant.stats();
     let d = rules::day_scaling(&cfg, day);
 
@@ -297,6 +396,7 @@ fn setup_zombie(host: &mut dyn ServerHost, state: &mut State, entity: EntityRef)
     add("minecraft:max_health", "day_health", d.health, Mult);
     add("minecraft:attack_damage", "day_damage", d.damage, Mult);
     add("minecraft:movement_speed", "day_speed", d.speed, Mult);
+    add("minecraft:scale", "variant_size", variant.scale(), Mult);
     // Walkers smell you from further away.
     add("minecraft:follow_range", "senses", 16.0, Flat);
 
@@ -309,6 +409,17 @@ fn setup_zombie(host: &mut dyn ServerHost, state: &mut State, entity: EntityRef)
         equip(host, living, EquipmentSlot::Chest, "minecraft:chainmail_chestplate");
         equip(host, living, EquipmentSlot::Legs, "minecraft:iron_leggings");
     }
+    if variant == Variant::Juggernaut {
+        equip(host, living, EquipmentSlot::Chest, "minecraft:netherite_chestplate");
+    }
+    if variant.is_special() {
+        let name = match variant {
+            Variant::Screamer => "Screamer",
+            Variant::Bloater => "Bloater",
+            _ => "Juggernaut",
+        };
+        let _ = entity.set_custom_name(host, Some(Text::literal(name)));
+    }
     entity.add_tag(host, variant.tag());
     entity.add_tag(host, READY_TAG);
 }
@@ -317,6 +428,43 @@ fn equip(host: &mut dyn ServerHost, living: LivingRef, slot: EquipmentSlot, item
     let Ok(id) = Identifier::parse(item) else { return };
     let Some(key) = host.item_key(&id) else { return };
     let _ = living.set_equipment(host, slot, ItemStack::new(key, 1));
+}
+
+/// Vanilla zombies burn in daylight; these don't. The sun sets a zombie alight during its own
+/// tick, and fire hurts on a later one, so putting the fire out after every level tick cancels
+/// the burn. Fire at night, or out of the sky's sight, is somebody else's and is left alone.
+fn shade_zombies(host: &mut dyn ServerHost, zombies: &[EntityRef], level: LevelRef, day_time: i64) {
+    if zombies.is_empty() || rules::time_of_day(day_time) >= rules::NIGHT_START {
+        return;
+    }
+    for &entity in zombies {
+        if entity.fire_ticks(&*host).unwrap_or(0) <= 0 || entity.is_in_lava(&*host) == Some(true) {
+            continue;
+        }
+        let under_sky = entity.position(&*host).is_some_and(|p| {
+            level.can_see_sky(&*host, [p[0].floor() as i32, (p[1] + 1.0).floor() as i32, p[2].floor() as i32])
+                == Some(true)
+        });
+        if under_sky {
+            entity.clear_fire(host);
+        }
+    }
+}
+
+fn zombies_near_players(host: &dyn Host, level: LevelRef, radius: f64) -> Vec<EntityRef> {
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for player in level.online_players(host).unwrap_or_default() {
+        let Some(p) = player.entity().position(host) else { continue };
+        let min = [p[0] - radius, p[1] - radius, p[2] - radius];
+        let max = [p[0] + radius, p[1] + radius, p[2] + radius];
+        for e in level.entities_in(host, min, max).unwrap_or_default() {
+            if e.kind(host).is_some_and(|k| rules::is_zombie(&k.id(host))) && seen.insert(e.id()) {
+                out.push(e);
+            }
+        }
+    }
+    out
 }
 
 // ---------------------------------------------------------------- hordes
@@ -377,7 +525,7 @@ fn hordes(host: &mut dyn ServerHost, state: &mut State, level: LevelRef, game_ti
         let target = host.player(*uuid).and_then(|p| host.living(p.entity()));
         mobs.retain(|&id| {
             let Some(e) = host.entity(id) else { return false };
-            if e.is_alive(&*host) != Some(true) {
+            if host.living(e).and_then(|l| l.alive(&*host)) != Some(true) {
                 return false;
             }
             if let (Some(mob), Some(target)) = (host.mob(e), target) {
@@ -415,6 +563,7 @@ fn spawn_wave(host: &mut dyn ServerHost, state: &mut State, level: LevelRef, pla
         let Some(e) = level.spawn_mob(host, kind, [p[0], y, p[2]], SpawnReason::Event) else { continue };
         e.add_tag(host, HORDE_TAG);
         setup_zombie(host, state, e);
+        state.near_zombies.push(e);
         if let Some(mob) = host.mob(e) {
             mob.set_persistence_required(host);
             mob.set_target(host, Some(target));
@@ -425,12 +574,12 @@ fn spawn_wave(host: &mut dyn ServerHost, state: &mut State, level: LevelRef, pla
 }
 
 /// The y above the highest motion-blocking block at (x, z), if its chunk is loaded.
-fn surface_y(host: &dyn Host, level: LevelRef, x: f64, z: f64) -> Option<f64> {
-    let (bx, bz) = (x.floor() as i32, z.floor() as i32);
-    let chunk = level.chunk_ref(host, [bx.div_euclid(16), bz.div_euclid(16)])?;
-    let heights = chunk.heightmap(host, Heightmap::MotionBlockingNoLeaves)?;
-    let i = (bx.rem_euclid(16) + bz.rem_euclid(16) * 16) as usize;
-    heights.get(i).map(|&h| h as f64)
+fn surface_y(host: &dyn ServerHost, level: LevelRef, x: f64, z: f64) -> Option<f64> {
+    let column = (x.floor() as i32, z.floor() as i32);
+    let heights = host
+        .surface_heights(level.dimension_id(), &[column], Heightmap::MotionBlockingNoLeaves)
+        .ok()?;
+    heights.first().copied().flatten().map(|h| h as f64)
 }
 
 // ---------------------------------------------------------------- infection
@@ -438,14 +587,27 @@ fn surface_y(host: &dyn Host, level: LevelRef, x: f64, z: f64) -> Option<f64> {
 fn infection(host: &mut dyn ServerHost, state: &mut State) {
     let cfg = state.cfg.clone();
 
-    for id in std::mem::take(&mut state.pending_cures) {
-        if let Some(player) = player_by_entity(host, id) {
+    for uuid in std::mem::take(&mut state.pending_cures) {
+        if let Some(player) = host.player(uuid) {
             let holder = Holder::Player(player.uuid());
             if INFECTION.get(&mut *host, holder).unwrap_or(0) > 0 {
                 let _ = INFECTION.set(&mut *host, holder, 0);
                 state.told_stage.remove(&player.uuid());
                 clear_infection_effects(host, player);
                 let _ = player.tell(host, Text::literal("The fever breaks. You're cured."));
+            }
+        }
+    }
+
+    for uuid in std::mem::take(&mut state.pending_treatments) {
+        if let Some(player) = host.player(uuid) {
+            let holder = Holder::Player(uuid);
+            let ticks = INFECTION.get(&mut *host, holder).unwrap_or(0);
+            if ticks > 0 {
+                let _ = INFECTION.set(&mut *host, holder, rules::treated(&cfg, ticks));
+                // The worse stage's effects go; this stage's come back on the next pass.
+                clear_infection_effects(host, player);
+                let _ = player.tell(host, Text::literal("The medkit eases the infection, for now."));
             }
         }
     }
@@ -515,6 +677,83 @@ fn raise_the_dead(host: &mut dyn ServerHost, state: &mut State, level: LevelRef)
             }
         }
     }
+}
+
+fn has_tag(host: &dyn Host, entity: EntityRef, tag: &str) -> bool {
+    entity.tags(host).is_some_and(|t| t.iter().any(|t| t == tag))
+}
+
+// ---------------------------------------------------------------- noise
+
+/// Zombies that hear a noise and have nothing better to do walk over to look.
+fn hear_noises(host: &mut dyn ServerHost, state: &mut State, level: LevelRef) {
+    let dim = level.dimension_id();
+    let (here, later): (Vec<_>, Vec<_>) = std::mem::take(&mut state.noises).into_iter().partition(|(d, _, _)| d == dim);
+    state.noises = later;
+    for (_, at, radius) in here {
+        let min = [at[0] - radius, at[1] - radius / 2.0, at[2] - radius];
+        let max = [at[0] + radius, at[1] + radius / 2.0, at[2] + radius];
+        for e in level.entities_in(&*host, min, max).unwrap_or_default() {
+            if !e.kind(&*host).is_some_and(|k| rules::is_zombie(&k.id(&*host))) {
+                continue;
+            }
+            let Some(mob) = host.mob(e) else { continue };
+            let close = e.position(&*host).is_some_and(|p| {
+                let (dx, dz) = (p[0] - at[0], p[2] - at[2]);
+                dx * dx + dz * dz <= radius * radius
+            });
+            if close && mob.target(&*host).is_none() {
+                mob.move_to(host, at, 1.0);
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- special zombies
+
+/// A screamer that has a player in its sights screams, and every idle zombie in earshot
+/// joins the hunt.
+fn screamers(host: &mut dyn ServerHost, state: &mut State, game_time: i64) {
+    let radius = state.cfg.screamer_radius;
+    let cooldown = state.cfg.screamer_cooldown_ticks as i64;
+    state.screamed.retain(|_, t| game_time - *t < cooldown);
+    let tag = Variant::Screamer.tag();
+    let screamers: Vec<EntityRef> = state.near_zombies.iter().copied().filter(|&e| has_tag(&*host, e, tag)).collect();
+    for screamer in screamers {
+        if state.screamed.contains_key(&screamer.id()) {
+            continue;
+        }
+        let Some(target) = host.mob(screamer).and_then(|m| m.target(&*host)) else { continue };
+        let target_entity: EntityRef = target.into();
+        if !target_entity.kind(&*host).is_some_and(|k| k.id(&*host) == "minecraft:player") {
+            continue;
+        }
+        let (Some(at), Some(level)) = (screamer.position(&*host), screamer.level(&*host)) else { continue };
+        state.screamed.insert(screamer.id(), game_time);
+        screamer.play_sound(host, "minecraft:entity.ghast.scream", 3.0, 0.6);
+        let min = [at[0] - radius, at[1] - radius / 2.0, at[2] - radius];
+        let max = [at[0] + radius, at[1] + radius / 2.0, at[2] + radius];
+        for e in level.entities_in(&*host, min, max).unwrap_or_default() {
+            if e.id() == screamer.id() || !e.kind(&*host).is_some_and(|k| rules::is_zombie(&k.id(&*host))) {
+                continue;
+            }
+            if let Some(mob) = host.mob(e) {
+                if mob.target(&*host).is_none() {
+                    mob.set_target(host, Some(target));
+                }
+            }
+        }
+    }
+}
+
+/// A bloater's burst: it hurts what is near, breaks blocks only if the config says so, and
+/// is heard like any other explosion.
+fn burst(host: &mut dyn ServerHost, level: LevelRef, at: [f64; 3], power: f32, breaks_blocks: bool) {
+    if power <= 0.0 {
+        return;
+    }
+    let interaction = if breaks_blocks { ExplosionInteraction::Mob } else { ExplosionInteraction::None };
+    let _ = level.explode(host, None, at, power, false, interaction, ExplosionSettings::default());
 }
 
 fn player_by_entity(host: &dyn ServerHost, entity: i32) -> Option<PlayerRef> {

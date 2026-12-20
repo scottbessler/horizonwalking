@@ -20,6 +20,24 @@ pub struct Config {
     pub weight_runner: u32,
     pub weight_brute: u32,
     pub weight_military: u32,
+    /// Special zombies, rolled only from `specials_from_day` on.
+    pub weight_screamer: u32,
+    pub weight_bloater: u32,
+    pub weight_juggernaut: u32,
+    pub specials_from_day: u32,
+    /// Blocks around a screamer whose zombies it sends after its target.
+    pub screamer_radius: f64,
+    /// Ticks between one screamer's screams.
+    pub screamer_cooldown_ticks: u32,
+    /// Blast power of a bloater bursting (a creeper is 3).
+    pub bloater_blast: f64,
+    pub bloater_breaks_blocks: bool,
+
+    // -- Noise
+    pub noise_enabled: bool,
+    /// How far zombies hear a player break a block, and an explosion.
+    pub noise_block_break: f64,
+    pub noise_explosion: f64,
 
     // -- Day scaling
     /// Days before scaling starts.
@@ -59,6 +77,15 @@ pub struct Config {
     pub infection_ticks_to_death: u32,
     /// An infected player who dies rises as a zombie.
     pub infection_turns_on_death: bool,
+    /// Share of the full course (0..1) a medkit pushes an infection back.
+    pub medkit_infection_delay: f64,
+
+    // -- Loot
+    pub loot_enabled: bool,
+    /// Chance (0..1) each kind of medical item turns up in a freshly filled chest.
+    pub loot_bandage: f64,
+    pub loot_medkit: f64,
+    pub loot_antidote: f64,
 }
 
 impl Default for Config {
@@ -71,6 +98,17 @@ impl Default for Config {
             weight_runner: 20,
             weight_brute: 12,
             weight_military: 8,
+            weight_screamer: 4,
+            weight_bloater: 5,
+            weight_juggernaut: 2,
+            specials_from_day: 2,
+            screamer_radius: 40.0,
+            screamer_cooldown_ticks: 200,
+            bloater_blast: 2.5,
+            bloater_breaks_blocks: false,
+            noise_enabled: true,
+            noise_block_break: 12.0,
+            noise_explosion: 64.0,
             scaling_grace_days: 3,
             health_per_day: 0.03,
             damage_per_day: 0.02,
@@ -91,6 +129,11 @@ impl Default for Config {
             infection_chance: 0.15,
             infection_ticks_to_death: 24000,
             infection_turns_on_death: true,
+            medkit_infection_delay: 0.25,
+            loot_enabled: true,
+            loot_bandage: 0.35,
+            loot_medkit: 0.10,
+            loot_antidote: 0.06,
         }
     }
 }
@@ -109,6 +152,20 @@ weight_walker = 60
 weight_runner = 20
 weight_brute = 12
 weight_military = 8
+# Special zombies appear from this day on.
+weight_screamer = 4               # calls every zombie nearby onto you
+weight_bloater = 5                # bursts when it dies
+weight_juggernaut = 2             # huge, slow and very hard to kill
+specials_from_day = 2
+screamer_radius = 40.0
+screamer_cooldown_ticks = 200
+bloater_blast = 2.5
+bloater_breaks_blocks = false
+
+# --- Noise: zombies walk towards what they hear
+noise_enabled = true
+noise_block_break = 12.0          # blocks away a player breaking a block is heard
+noise_explosion = 64.0
 
 # --- Difficulty scaling by days survived
 scaling_grace_days = 3
@@ -135,6 +192,13 @@ infection_enabled = true
 infection_chance = 0.15
 infection_ticks_to_death = 24000
 infection_turns_on_death = true
+medkit_infection_delay = 0.25     # share of the full course a medkit pushes the infection back
+
+# --- Medical loot in freshly opened chests
+loot_enabled = true
+loot_bandage = 0.35
+loot_medkit = 0.10
+loot_antidote = 0.06
 "#;
 
 impl Config {
@@ -178,6 +242,17 @@ impl Config {
             "weight_runner" => u(v, &mut self.weight_runner),
             "weight_brute" => u(v, &mut self.weight_brute),
             "weight_military" => u(v, &mut self.weight_military),
+            "weight_screamer" => u(v, &mut self.weight_screamer),
+            "weight_bloater" => u(v, &mut self.weight_bloater),
+            "weight_juggernaut" => u(v, &mut self.weight_juggernaut),
+            "specials_from_day" => u(v, &mut self.specials_from_day),
+            "screamer_radius" => f(v, &mut self.screamer_radius),
+            "screamer_cooldown_ticks" => u(v, &mut self.screamer_cooldown_ticks),
+            "bloater_blast" => f(v, &mut self.bloater_blast),
+            "bloater_breaks_blocks" => b(v, &mut self.bloater_breaks_blocks),
+            "noise_enabled" => b(v, &mut self.noise_enabled),
+            "noise_block_break" => f(v, &mut self.noise_block_break),
+            "noise_explosion" => f(v, &mut self.noise_explosion),
             "scaling_grace_days" => u(v, &mut self.scaling_grace_days),
             "health_per_day" => f(v, &mut self.health_per_day),
             "damage_per_day" => f(v, &mut self.damage_per_day),
@@ -198,6 +273,11 @@ impl Config {
             "infection_chance" => f(v, &mut self.infection_chance),
             "infection_ticks_to_death" => u(v, &mut self.infection_ticks_to_death),
             "infection_turns_on_death" => b(v, &mut self.infection_turns_on_death),
+            "medkit_infection_delay" => f(v, &mut self.medkit_infection_delay),
+            "loot_enabled" => b(v, &mut self.loot_enabled),
+            "loot_bandage" => f(v, &mut self.loot_bandage),
+            "loot_medkit" => f(v, &mut self.loot_medkit),
+            "loot_antidote" => f(v, &mut self.loot_antidote),
             _ => false,
         }
     }
@@ -206,6 +286,19 @@ impl Config {
     fn sanitize(&mut self) {
         self.suppress_other_hostiles = self.suppress_other_hostiles.clamp(0.0, 1.0);
         self.infection_chance = self.infection_chance.clamp(0.0, 1.0);
+        for v in [
+            &mut self.medkit_infection_delay,
+            &mut self.loot_bandage,
+            &mut self.loot_medkit,
+            &mut self.loot_antidote,
+        ] {
+            *v = v.clamp(0.0, 1.0);
+        }
+        self.screamer_radius = self.screamer_radius.clamp(0.0, 128.0);
+        self.screamer_cooldown_ticks = self.screamer_cooldown_ticks.max(20);
+        self.bloater_blast = self.bloater_blast.clamp(0.0, 8.0);
+        self.noise_block_break = self.noise_block_break.clamp(0.0, 128.0);
+        self.noise_explosion = self.noise_explosion.clamp(0.0, 128.0);
         self.horde_interval_days = self.horde_interval_days.max(1);
         self.horde_wave_ticks = self.horde_wave_ticks.max(20);
         self.infection_ticks_to_death = self.infection_ticks_to_death.max(200);

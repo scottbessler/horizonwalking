@@ -1,0 +1,6 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": ["#minecraft:wool", "minecraft:string"],
+  "result": { "id": "cursedwalking:bandage", "count": 2 }
+}

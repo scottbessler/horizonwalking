@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "cursedwalking:bandage",
+    "cursedwalking:bandage",
+    "minecraft:honey_bottle",
+    "minecraft:golden_carrot",
+    "minecraft:leather"
+  ],
+  "result": { "id": "cursedwalking:medkit", "count": 1 }
+}

@@ -79,10 +79,24 @@ pub enum Variant {
     Runner,
     Brute,
     Military,
+    /// Special: frail and fast; its scream sends nearby zombies after its target.
+    Screamer,
+    /// Special: swollen and slow; it bursts when it dies.
+    Bloater,
+    /// Special: a slow giant that shrugs off knockback.
+    Juggernaut,
 }
 
 impl Variant {
-    pub const ALL: [Variant; 4] = [Variant::Walker, Variant::Runner, Variant::Brute, Variant::Military];
+    pub const ALL: [Variant; 7] = [
+        Variant::Walker,
+        Variant::Runner,
+        Variant::Brute,
+        Variant::Military,
+        Variant::Screamer,
+        Variant::Bloater,
+        Variant::Juggernaut,
+    ];
 
     pub fn tag(self) -> &'static str {
         match self {
@@ -90,6 +104,9 @@ impl Variant {
             Variant::Runner => "cursedwalking.runner",
             Variant::Brute => "cursedwalking.brute",
             Variant::Military => "cursedwalking.military",
+            Variant::Screamer => "cursedwalking.screamer",
+            Variant::Bloater => "cursedwalking.bloater",
+            Variant::Juggernaut => "cursedwalking.juggernaut",
         }
     }
 
@@ -106,7 +123,30 @@ impl Variant {
                 knockback_resistance: 0.6,
             },
             Variant::Military => Stats { health: 0.25, damage: 0.25, ..Stats::ZERO },
+            Variant::Screamer => Stats { health: -0.4, speed: 0.25, ..Stats::ZERO },
+            Variant::Bloater => Stats { health: 0.5, speed: -0.2, ..Stats::ZERO },
+            Variant::Juggernaut => Stats {
+                health: 3.0,
+                damage: 0.75,
+                speed: -0.3,
+                armor: 6.0,
+                knockback_resistance: 1.0,
+            },
         }
+    }
+
+    /// Size change (a fraction of normal size) that marks a special zombie at a glance.
+    pub fn scale(self) -> f64 {
+        match self {
+            Variant::Screamer => -0.1,
+            Variant::Bloater => 0.25,
+            Variant::Juggernaut => 0.45,
+            _ => 0.0,
+        }
+    }
+
+    pub fn is_special(self) -> bool {
+        matches!(self, Variant::Screamer | Variant::Bloater | Variant::Juggernaut)
     }
 }
 
@@ -125,9 +165,20 @@ impl Stats {
     pub const ZERO: Stats = Stats { health: 0.0, damage: 0.0, speed: 0.0, armor: 0.0, knockback_resistance: 0.0 };
 }
 
-/// Picks a variant by the config's weights. All-zero weights give walkers.
-pub fn roll_variant(cfg: &Config, rng: &mut Rng) -> Variant {
-    let weights = [cfg.weight_walker, cfg.weight_runner, cfg.weight_brute, cfg.weight_military];
+/// Picks a variant by the config's weights; specials only from `specials_from_day` on.
+/// All-zero weights give walkers.
+pub fn roll_variant(cfg: &Config, rng: &mut Rng, day: i64) -> Variant {
+    let specials = day >= cfg.specials_from_day as i64;
+    let special = |w: u32| if specials { w } else { 0 };
+    let weights = [
+        cfg.weight_walker,
+        cfg.weight_runner,
+        cfg.weight_brute,
+        cfg.weight_military,
+        special(cfg.weight_screamer),
+        special(cfg.weight_bloater),
+        special(cfg.weight_juggernaut),
+    ];
     let total: u64 = weights.iter().map(|&w| w as u64).sum();
     if total == 0 {
         return Variant::Walker;
@@ -234,6 +285,12 @@ pub fn stage(cfg: &Config, ticks: u32) -> Stage {
     }
 }
 
+/// A medkit pushes an infection back by a share of its full course, but never cures it.
+pub fn treated(cfg: &Config, ticks: u32) -> u32 {
+    let back = (cfg.infection_ticks_to_death as f64 * cfg.medkit_infection_delay) as u32;
+    ticks.saturating_sub(back).max(1)
+}
+
 /// The effects (`id`, amplifier) a stage keeps on the player.
 pub fn stage_effects(stage: Stage) -> &'static [(&'static str, i32)] {
     match stage {
@@ -274,9 +331,9 @@ mod tests {
     fn variant_weights_are_respected() {
         let cfg = Config::default();
         let mut rng = Rng::new(42);
-        let mut counts = [0u32; 4];
+        let mut counts = [0u32; 7];
         for _ in 0..10_000 {
-            let v = roll_variant(&cfg, &mut rng);
+            let v = roll_variant(&cfg, &mut rng, 0);
             counts[Variant::ALL.iter().position(|&x| x == v).unwrap()] += 1;
         }
         // 60/20/12/8 weights, within a generous margin.
@@ -290,7 +347,7 @@ mod tests {
     fn only_one_variant_when_others_are_zero() {
         let cfg = Config { weight_walker: 0, weight_runner: 0, weight_brute: 5, weight_military: 0, ..Config::default() };
         let mut rng = Rng::new(1);
-        assert!((0..100).all(|_| roll_variant(&cfg, &mut rng) == Variant::Brute));
+        assert!((0..100).all(|_| roll_variant(&cfg, &mut rng, 0) == Variant::Brute));
     }
 
     #[test]
@@ -371,5 +428,38 @@ mod tests {
         assert!(!is_zombie("minecraft:zombified_piglin"));
         assert!(is_suppressed_hostile("minecraft:creeper"));
         assert!(!is_suppressed_hostile("minecraft:zombie"));
+    }
+
+    #[test]
+    fn specials_wait_for_their_day() {
+        let cfg = Config {
+            weight_walker: 0,
+            weight_runner: 0,
+            weight_brute: 0,
+            weight_military: 1,
+            weight_screamer: 0,
+            weight_bloater: 0,
+            weight_juggernaut: 1000,
+            specials_from_day: 5,
+            ..Config::default()
+        };
+        let mut rng = Rng::new(3);
+        assert!((0..200).all(|_| roll_variant(&cfg, &mut rng, 4) == Variant::Military));
+        let late = (0..200).filter(|_| roll_variant(&cfg, &mut rng, 5) == Variant::Juggernaut).count();
+        assert!(late > 190, "juggernauts on day 5: {late}");
+    }
+
+    #[test]
+    fn only_specials_change_size() {
+        for v in Variant::ALL {
+            assert_eq!(v.scale() != 0.0, v.is_special(), "{v:?}");
+        }
+    }
+
+    #[test]
+    fn medkits_slow_but_never_cure() {
+        let cfg = Config { infection_ticks_to_death: 1000, medkit_infection_delay: 0.25, ..Config::default() };
+        assert_eq!(treated(&cfg, 900), 650);
+        assert_eq!(treated(&cfg, 100), 1);
     }
 }

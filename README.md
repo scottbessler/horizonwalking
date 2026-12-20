@@ -11,7 +11,7 @@ later pull in any Java mods whose content Horizon can carry over.
 
 | Mod | Kind | What it does |
 | --- | --- | --- |
-| [`mods/cursedwalking`](mods/cursedwalking) | WebAssembly + content | The core loop (slice 1, below) |
+| [`mods/cursedwalking`](mods/cursedwalking) | WebAssembly + content | The core loop, noise, special zombies and medical supplies (slices 1 and 2, below) |
 
 ### Slice 1: core gameplay
 
@@ -27,10 +27,50 @@ later pull in any Java mods whose content Horizon can carry over.
 Every number above is in the server config, `config/cursedwalking-server.toml`, which is written
 on first start and reloaded while the game runs.
 
+### Slice 2: noise, special zombies, medical supplies
+
+| Cursed Walking feature | Here |
+| --- | --- |
+| Zombies hear you | Idle zombies walk over to a block a player breaks within 12 blocks, and to any explosion within 64. |
+| Special zombies | From day 2, three rarer variants, each named and sized so you can spot it. The **Screamer** (×0.9 size, frail, fast) screams when it sees you and sends every idle zombie within 40 blocks after you, even ones that can't see you. The **Bloater** (×1.25) bursts when it dies, a 2.5-power blast that hurts but breaks no blocks. The **Juggernaut** (×1.45, +300% health, +75% damage, armour, a netherite chestplate, immune to knockback) is slow. |
+| Medical supplies | A **Bandage** (wool + string → 2) gives Regeneration II for 5 s. A **Medkit** (2 bandages, honey bottle, golden carrot, leather) heals 4 hearts at once, regenerates for 10 s, and pushes an infection back by a quarter of its course, without curing it. |
+| Loot | A freshly opened chest from any vanilla chest loot table can hold bandages (35%), a medkit (10%) or an antidote (6%). |
+
 ### Not yet (later slices)
 
-Zombies drawn to noise and light, mutant and special zombies, loot and medical items, thirst,
-guns, vehicles, ruined cities, and a pack definition that pulls in carried-over content mods.
+Zombies drawn to light, thirst, guns, vehicles, ruined cities, and a pack definition that pulls in
+carried-over content mods.
+
+## Status
+
+The mod is pinned to Horizon **nightly-2026-11-22** (`f1bb66f`), and was played through in that
+build by driving the game with `horizon-ctl`. Each feature was checked in game:
+
+- Spawn mix: on the same seed, creepers went from 18 to 0, skeletons from 15 to 5 and zombies
+  from 7 to 9 at first load, and the cap filled to about 67 zombies.
+- Variants: the four health tiers appear, and military zombies wear their armour.
+- No sunburn: zombies stay at full health under the noon sun while skeletons burn.
+- Day scaling: day-20 walkers and runners have exactly the predicted max health.
+- Horde night: the warning, the start message, the boss bar and the waves all work, and horde
+  zombies target the player.
+- Infection: a bite infects, the stages and their messages progress, the player rises as a
+  named zombie on death, and the antidote cures.
+
+Slice 2 was checked the same way:
+
+- Noise: after a block broke, three of four idle zombies about 10 blocks away walked to it
+  within 5 s. After a blast, four of five zombies 15 to 20 blocks away walked to it.
+- Specials: in 40 zombies summoned on day 20, all seven variants appeared, with the right names
+  and sizes.
+- Screamer: zombies hidden behind a wall stayed put for 10 s. Once a screamer saw the player,
+  all of them walked around the wall to the player.
+- Bloater: its burst killed a weakened player ("blown up by Bloater") and left the floor intact.
+- Bandage and medkit: the bandage gave Regeneration II. The medkit delayed an infection, which
+  resumed and reached Turning afterwards.
+- Loot: of 9 freshly opened dungeon chests, 3 held bandages and 2 a medkit.
+
+To move to a newer Horizon, run `cargo horizon-mod update --horizon <build>` and rebuild. Handle
+methods differ between builds.
 
 ## Build
 
@@ -51,6 +91,23 @@ cargo horizon-mod build --wasm  # -> target/horizon-mod/cursedwalking.hmod
 4. Start the instance and make a new world.
 
 Handy for testing: `/time set 84500` jumps to just before dusk on day 3, the first horde night.
+For a quick infection test, set `infection_chance = 1.0` and `infection_ticks_to_death = 1200` in
+the config.
+
+### Testing with agent control
+
+`horizon-ctl`, beside the game in the launcher's `versions/<tag>/` folder, drives a running game.
+An isolated game folder keeps tests away from your own saves:
+
+```sh
+HORIZON_HOME=/tmp/hzn/home horizon-ctl --socket /tmp/hzn/ctl.sock launch \
+  --world CWTest --seed 42 --wait --game-dir /tmp/hzn/game
+horizon-ctl --socket /tmp/hzn/ctl.sock command 'time set 84500'
+horizon-ctl --socket /tmp/hzn/ctl.sock entities 64 zombie
+```
+
+Put the `.hmod` in `/tmp/hzn/game/horizon-mods/`, and `mod.cursedwalking:true` in
+`/tmp/hzn/game/horizon-mods.txt`, before you launch.
 
 ## Layout
 
