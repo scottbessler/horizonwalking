@@ -29,6 +29,7 @@ mod gunplay;
 mod guns;
 mod rules;
 mod city;
+mod labyrinth;
 mod survival;
 mod void;
 
@@ -170,6 +171,8 @@ impl Hooks for Mod {
         r.register_dimension("void", void::settings());
         let city = city::RuinedCity::new(r);
         r.register_structure_type("ruined_city", city);
+        let labyrinth = labyrinth::Labyrinth::new(r);
+        r.register_structure_type("labyrinth", labyrinth);
         let (server, client) = gunplay::handlers();
         r.payload_handlers().registrar("1").play_bidirectional(gunplay::channel(), server, Some(client));
     }

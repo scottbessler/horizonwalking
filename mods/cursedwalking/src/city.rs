@@ -77,13 +77,13 @@ const PALETTES: [(usize, usize, usize, usize); 5] = [
     (26, 27, 29, 28),
 ];
 
-fn mix(mut h: u64) -> u64 {
+pub(crate) fn mix(mut h: u64) -> u64 {
     h = (h ^ (h >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
     h = (h ^ (h >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
     h ^ (h >> 31)
 }
 
-fn hash(seed: u64, x: i32, y: i32, z: i32) -> u64 {
+pub(crate) fn hash(seed: u64, x: i32, y: i32, z: i32) -> u64 {
     let mut h = seed;
     for v in [x, y, z] {
         h = mix(h.wrapping_add(v as i64 as u64).wrapping_add(0x9E37_79B9_7F4A_7C15));
@@ -92,7 +92,7 @@ fn hash(seed: u64, x: i32, y: i32, z: i32) -> u64 {
 }
 
 /// A roll in 0..1 for position (x, y, z) of a lot.
-fn roll(seed: u64, x: i32, y: i32, z: i32) -> f64 {
+pub(crate) fn roll(seed: u64, x: i32, y: i32, z: i32) -> f64 {
     (hash(seed, x, y, z) >> 11) as f64 / (1u64 << 53) as f64
 }
 

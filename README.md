@@ -143,9 +143,22 @@ The city type is Rust (`mods/cursedwalking/src/city.rs`): this Horizon build let
 register a structure type and load structures and structure sets from its data pack, though
 not noise settings. Spacing and biomes are in `data/cursedwalking/worldgen/`.
 
+### Slice 9: underground labyrinths
+
+| Cursed Walking feature | Here |
+| --- | --- |
+| Labyrinths | A `cursedwalking:labyrinth` structure under most land biomes: a maze of 17 by 17 cells (69 blocks square) of 3-wide stone brick corridors, about 28 blocks down (at most y -12), sealed from caves and water. About one per 640 blocks. `/locate structure cursedwalking:labyrinth` gives its north-west corner, where the entrance is. |
+| Entrance | A mossy stone brick ring at the surface over a ladder shaft down into the maze's corner. |
+| Dead ends | Almost half hold a chest (dungeon, mineshaft or stronghold loot, thinned, plus the mod's supplies), some with a zombie on guard. |
+| Spawners | Zombie spawners in a few corridors. |
+| Treasure room | An open hall at the centre, lit by soul lanterns and full of zombies, with two chests of ancient city and stronghold loot. |
+
+The maze is a perfect maze (one way to every cell), worked out from the seed in
+`mods/cursedwalking/src/labyrinth.rs`.
+
 ### Not yet (later slices)
 
-Underground labyrinths, a gunsmith table, gun sounds of their own, Create-style machines and trains, and a pack definition that pulls in
+A gunsmith table, gun sounds of their own, Create-style machines and trains, and a pack definition that pulls in
 carried-over content mods.
 
 ## Status
@@ -241,6 +254,14 @@ Slice 8 was checked the same way, in two new worlds:
 - A chest on a first floor held the village toolsmith table. Opened, it held thinned vanilla
   loot and 14 rounds of 7.62mm.
 
+Slice 9 was checked the same way, in a new world:
+
+- `/locate` found a labyrinth 786 blocks from spawn. Its ring stood at the surface, and the
+  ladder ran from y 79 down to the maze at y -12.
+- The maze held 13 chests (the two in the treasure room among them, one with ancient city
+  loot), 9 spawners, 4 soul lanterns and no water or lava.
+- In the treasure room, 13 zombies were within 40 blocks and attacked at once.
+
 To move to a newer Horizon, run `cargo horizon-mod update --horizon <build>` and rebuild. Handle
 methods differ between builds.
 
@@ -294,6 +315,7 @@ Put the `.hmod` in `/tmp/hzn/game/horizon-mods/`, and `mod.cursedwalking:true` i
 - `mods/cursedwalking/src/gunclient.rs` is the client side: trigger, aim, recoil, zoom and HUD.
 - `mods/cursedwalking/src/survival.rs` holds the starting kit and food variety.
 - `mods/cursedwalking/src/city.rs` holds the ruined city structure type: its layout, buildings and decay.
+- `mods/cursedwalking/src/labyrinth.rs` holds the labyrinth structure type: the maze, its chests, spawners and shaft.
 - `mods/cursedwalking/src/void.rs` holds the Void: its settings, entrance, travel and ore placement.
 - `mods/cursedwalking/tools/gen_void.py` draws the Void's ores and Bismuth armour and writes their blocks, items, loot and recipes.
 - `mods/cursedwalking/tools/gen_guns.py` draws the gun art and writes the gun items, models and recipes.
