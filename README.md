@@ -129,9 +129,23 @@ The art is drawn by `mods/cursedwalking/tools/gen_void.py`.
 | Zombies drawn to light | At night, a player standing in block light of 10 or more (by torches, a lit base) or holding a torch, lantern or other light is seen from 24 blocks away: idle zombies in range walk over, through walls or not. Spectators and invisible players aren't. Set `noise_light = 0` to turn it off. |
 | Scarce loot | The game's own chest loot is picked over: each stack is kept with a 55% chance and then holds half its items, rounded up (`loot_vanilla_keep`, `loot_vanilla_share`). Medical supplies, ammo and guns still turn up on top. |
 
+### Slice 8: ruined cities
+
+| Cursed Walking feature | Here |
+| --- | --- |
+| Ruined cities (Lost Cities in the pack) | A `cursedwalking:ruined_city` structure in plains, meadows, forests, taiga, savanna, desert and snowy plains: a grid of 7 by 7 lots, 112 blocks across, on flattened ground. About one per 450 blocks where the land is flat and dry. `/locate structure cursedwalking:ruined_city` finds one. |
+| Streets | Cracked asphalt roads around every lot, with sidewalks. |
+| Ruined buildings | Towers of up to 11 floors in the middle, houses at the edges, in five materials (stone brick, brick, concrete, white concrete, deepslate). Upper storeys crumble, many tops have collapsed, most windows are broken. Ladders run up through the floors. Some lots are rubble heaps or overgrown. |
+| Loot | Chests on the floors with village, dungeon and mineshaft loot, thinned as in slice 7, plus the mod's medical supplies, ammo and guns. |
+| Zombies | A few per building on the lower floors, kept from despawning, with variants and day scaling like any other. |
+
+The city type is Rust (`mods/cursedwalking/src/city.rs`): this Horizon build lets a wasm mod
+register a structure type and load structures and structure sets from its data pack, though
+not noise settings. Spacing and biomes are in `data/cursedwalking/worldgen/`.
+
 ### Not yet (later slices)
 
-Ruined cities and underground labyrinths, a gunsmith table, gun sounds of their own, Create-style machines and trains, and a pack definition that pulls in
+Underground labyrinths, a gunsmith table, gun sounds of their own, Create-style machines and trains, and a pack definition that pulls in
 carried-over content mods.
 
 ## Status
@@ -218,6 +232,15 @@ zombies 20 blocks away:
 - 20 dungeon chests rolled straight from the game's table held 456 items. 20 opened in game held
   151 of the game's items, plus 26 of the mod's own.
 
+Slice 8 was checked the same way, in two new worlds:
+
+- `/locate` found a city 718 blocks from spawn in one world and 2561 in the other.
+  Screenshots showed the streets, towers in the middle, houses at the edges, rubble and
+  overgrown lots, broken windows and collapsed tops.
+- 63 zombies stood in the city, all persistent and all set up by the mod (17 were runners).
+- A chest on a first floor held the village toolsmith table. Opened, it held thinned vanilla
+  loot and 14 rounds of 7.62mm.
+
 To move to a newer Horizon, run `cargo horizon-mod update --horizon <build>` and rebuild. Handle
 methods differ between builds.
 
@@ -270,6 +293,7 @@ Put the `.hmod` in `/tmp/hzn/game/horizon-mods/`, and `mod.cursedwalking:true` i
 - `mods/cursedwalking/src/gunplay.rs` is the server side of guns: firing, reloading, fitting.
 - `mods/cursedwalking/src/gunclient.rs` is the client side: trigger, aim, recoil, zoom and HUD.
 - `mods/cursedwalking/src/survival.rs` holds the starting kit and food variety.
+- `mods/cursedwalking/src/city.rs` holds the ruined city structure type: its layout, buildings and decay.
 - `mods/cursedwalking/src/void.rs` holds the Void: its settings, entrance, travel and ore placement.
 - `mods/cursedwalking/tools/gen_void.py` draws the Void's ores and Bismuth armour and writes their blocks, items, loot and recipes.
 - `mods/cursedwalking/tools/gen_guns.py` draws the gun art and writes the gun items, models and recipes.

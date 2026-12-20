@@ -1,0 +1,9 @@
+{
+  "structures": [{ "structure": "cursedwalking:ruined_city", "weight": 1 }],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 28,
+    "separation": 12,
+    "salt": 7714553
+  }
+}

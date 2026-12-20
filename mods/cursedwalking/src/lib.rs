@@ -28,6 +28,7 @@ mod gunclient;
 mod gunplay;
 mod guns;
 mod rules;
+mod city;
 mod survival;
 mod void;
 
@@ -167,6 +168,8 @@ impl Hooks for Mod {
             );
         }
         r.register_dimension("void", void::settings());
+        let city = city::RuinedCity::new(r);
+        r.register_structure_type("ruined_city", city);
         let (server, client) = gunplay::handlers();
         r.payload_handlers().registrar("1").play_bidirectional(gunplay::channel(), server, Some(client));
     }
@@ -308,7 +311,9 @@ impl Hooks for Mod {
 
     /// Sets up each new zombie once: its variant, the day's scaling and its gear.
     fn entity_join_level(&self, host: &mut dyn ServerHost, event: &mut EntityJoinLevelEvent<'_>) -> Flow {
-        if event.loaded_from_disk || !rules::is_zombie(event.kind) {
+        // Zombies a ruined city placed join as if loaded from disk, never set up; the ready tag
+        // keeps the ones already set up as they are.
+        if !rules::is_zombie(event.kind) {
             return Flow::Continue;
         }
         // The mod's own spawns (hordes, the risen) join while the tick holds the state; those
