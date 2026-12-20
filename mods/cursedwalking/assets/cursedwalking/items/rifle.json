@@ -1,6 +1,96 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "minecraft:item/spyglass"
+    "type": "minecraft:condition",
+    "property": "minecraft:using_item",
+    "on_true": {
+      "type": "minecraft:composite",
+      "models": [
+        {
+          "type": "minecraft:model",
+          "model": "cursedwalking:item/rifle_aim"
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "minecraft:custom_model_data",
+          "index": 0,
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "cursedwalking:item/rifle_red_dot_aim"
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "minecraft:custom_model_data",
+          "index": 1,
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "cursedwalking:item/rifle_scope_aim"
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "minecraft:custom_model_data",
+          "index": 2,
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "cursedwalking:item/rifle_suppressor_aim"
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        }
+      ]
+    },
+    "on_false": {
+      "type": "minecraft:composite",
+      "models": [
+        {
+          "type": "minecraft:model",
+          "model": "cursedwalking:item/rifle"
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "minecraft:custom_model_data",
+          "index": 0,
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "cursedwalking:item/rifle_red_dot"
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "minecraft:custom_model_data",
+          "index": 1,
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "cursedwalking:item/rifle_scope"
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        },
+        {
+          "type": "minecraft:condition",
+          "property": "minecraft:custom_model_data",
+          "index": 2,
+          "on_true": {
+            "type": "minecraft:model",
+            "model": "cursedwalking:item/rifle_suppressor"
+          },
+          "on_false": {
+            "type": "minecraft:empty"
+          }
+        }
+      ]
+    }
   }
 }

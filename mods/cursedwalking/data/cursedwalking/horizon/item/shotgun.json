@@ -2,9 +2,5 @@
   "template": "minecraft:stick",
   "max_stack_size": 1,
   "rarity": "uncommon",
-  "arm_pose": "crossbow_hold",
-  "components": {
-    "minecraft:max_damage": 250,
-    "minecraft:damage": 0
-  }
+  "arm_pose": "crossbow_hold"
 }

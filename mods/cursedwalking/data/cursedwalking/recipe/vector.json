@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "DII",
+    "PTI",
+    " I "
+  ],
+  "key": {
+    "D": "minecraft:diamond",
+    "I": "minecraft:iron_ingot",
+    "P": "#minecraft:planks",
+    "T": "minecraft:tripwire_hook"
+  },
+  "result": {
+    "id": "cursedwalking:vector",
+    "count": 1
+  }
+}

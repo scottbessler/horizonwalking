@@ -1,0 +1,6 @@
+{
+  "template": "minecraft:stick",
+  "max_stack_size": 1,
+  "rarity": "rare",
+  "arm_pose": "crossbow_hold"
+}

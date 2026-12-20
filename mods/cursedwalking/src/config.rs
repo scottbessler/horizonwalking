@@ -86,9 +86,10 @@ pub struct Config {
     pub loot_bandage: f64,
     pub loot_medkit: f64,
     pub loot_antidote: f64,
-    /// Chance a freshly filled chest holds ammo, and a gun.
+    /// Chance a freshly filled chest holds ammo, a gun, and a gun attachment.
     pub loot_ammo: f64,
     pub loot_gun: f64,
+    pub loot_attachment: f64,
 
     // -- Guns
     pub guns_enabled: bool,
@@ -150,6 +151,7 @@ impl Default for Config {
             loot_antidote: 0.06,
             loot_ammo: 0.30,
             loot_gun: 0.04,
+            loot_attachment: 0.05,
             guns_enabled: true,
             gun_damage_multiplier: 1.0,
             headshot_multiplier: 1.5,
@@ -222,8 +224,10 @@ loot_medkit = 0.10
 loot_antidote = 0.06
 loot_ammo = 0.30
 loot_gun = 0.04
+loot_attachment = 0.05
 
-# --- Guns: pistol, shotgun and rifle, each with its own ammo
+# --- Guns: twelve, over seven calibres. Left click fires, right click aims, R reloads,
+#     Z fits the attachment in your off hand (Z with an empty off hand takes them all off).
 guns_enabled = true
 gun_damage_multiplier = 1.0
 headshot_multiplier = 1.5         # a hit in the top quarter of a body
@@ -310,6 +314,7 @@ impl Config {
             "loot_antidote" => f(v, &mut self.loot_antidote),
             "loot_ammo" => f(v, &mut self.loot_ammo),
             "loot_gun" => f(v, &mut self.loot_gun),
+            "loot_attachment" => f(v, &mut self.loot_attachment),
             "guns_enabled" => b(v, &mut self.guns_enabled),
             "gun_damage_multiplier" => f(v, &mut self.gun_damage_multiplier),
             "headshot_multiplier" => f(v, &mut self.headshot_multiplier),
@@ -330,6 +335,7 @@ impl Config {
             &mut self.loot_antidote,
             &mut self.loot_ammo,
             &mut self.loot_gun,
+            &mut self.loot_attachment,
             &mut self.military_ammo_drop,
         ] {
             *v = v.clamp(0.0, 1.0);

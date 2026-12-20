@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "DII",
+    "GTI",
+    "P  "
+  ],
+  "key": {
+    "D": "minecraft:diamond",
+    "G": "minecraft:gunpowder",
+    "I": "minecraft:iron_ingot",
+    "P": "#minecraft:planks",
+    "T": "minecraft:tripwire_hook"
+  },
+  "result": {
+    "id": "cursedwalking:aa12",
+    "count": 1
+  }
+}

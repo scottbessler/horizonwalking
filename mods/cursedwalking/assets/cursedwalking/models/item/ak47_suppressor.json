@@ -1,0 +1,6 @@
+{
+  "parent": "cursedwalking:item/gun",
+  "textures": {
+    "layer0": "cursedwalking:item/ak47_suppressor"
+  }
+}

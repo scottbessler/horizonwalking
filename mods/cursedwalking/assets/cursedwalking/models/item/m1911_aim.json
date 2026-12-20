@@ -1,0 +1,6 @@
+{
+  "parent": "cursedwalking:item/gun_aim",
+  "textures": {
+    "layer0": "cursedwalking:item/m1911"
+  }
+}

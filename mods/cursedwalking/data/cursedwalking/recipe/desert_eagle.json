@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "DII",
+    " TI"
+  ],
+  "key": {
+    "D": "minecraft:diamond",
+    "I": "minecraft:iron_ingot",
+    "T": "minecraft:tripwire_hook"
+  },
+  "result": {
+    "id": "cursedwalking:desert_eagle",
+    "count": 1
+  }
+}

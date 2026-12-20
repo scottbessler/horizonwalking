@@ -14,12 +14,18 @@
 //! - **Medical supplies**: bandages and medkits, crafted or found in chests with antidotes.
 //!
 //! Slice 3:
-//! - **Guns**: a pistol, a shotgun and a rifle ([`guns`]), each with its own ammo. Shots are
-//!   loud, so gunfire draws zombies. Ammo turns up in chests and on military zombies.
+//! - **Guns**: shots are loud, so gunfire draws zombies. Ammo turns up in chests and on
+//!   military zombies.
+//!
+//! Slice 4, guns as Timeless and Classics Zero has them ([`guns`]): twelve guns over seven
+//! calibres, magazines and reloading, aiming down the sights, full auto, recoil, attachments
+//! and an ammo counter. [`gunclient`] takes the player's input, [`gunplay`] carries it out.
 //!
 //! The rules live in [`rules`] and [`config`] as pure functions; this file wires them to hooks.
 
 mod config;
+mod gunclient;
+mod gunplay;
 mod guns;
 mod rules;
 
@@ -30,9 +36,10 @@ use mod_api::{
     self, ActiveEffect, AttachmentCodec, AttachmentError, AttachmentType,
     AttributeModifier, AttributeOperation, BossBarColor, BossBarRef, BreakBlockEvent, Compound,
     Config as ApiConfig, ContainerLootFilledEvent, ExplosionDetonateEvent, ExplosionInteraction,
-    ExplosionSettings, ItemKey, LevelHost, ClipBlock, ClipFluid, Hand, InteractionResult, ItemPart,
-    LootDropsEvent, ParticleKey, ParticleOptions, Registrar, RegistrationContext, SoundSource,
-    UseItemEvent,
+    ExplosionSettings, ItemKey, LevelHost, ItemPart, LootDropsEvent, ParticleKey, Registrar,
+    RegistrationContext, ClientHost, InteractionKeyMappingTriggeredEvent, AttackEntityEvent, LeftClickBlockEvent, OnEntitySwingEvent, ClientTickPostEvent, ComputeFovModifierEvent,
+    RenderGuiPostEvent, ServerTickEvent, LivingIncomingDamageEvent, UseDurationEvent, ItemBarEvent,
+    TooltipEvent, ShouldCauseReequipAnimationEvent, KeyRegistration, KeyConflictContext,
     ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, EntityJoinLevelEvent, EntityRef,
     EquipmentSlot, Holder, HostSide, Hooks, Identifier, ItemStack, LevelLoadEvent, LevelRef,
     LevelTickPostEvent, LivingDamagePostEvent, LivingDeathEvent, LivingEntityUseItemFinishEvent,
@@ -41,7 +48,7 @@ use mod_api::{
 };
 
 use config::Config;
-use guns::Gun;
+use guns::{Ammo, Attachment, Gun, Tier};
 use rules::{Rng, Stage, Variant};
 
 const MOD_ID: &str = "cursedwalking";
@@ -53,8 +60,6 @@ const ANTIDOTE: &str = "cursedwalking:antidote";
 const BANDAGE: &str = "cursedwalking:bandage";
 const MEDKIT: &str = "cursedwalking:medkit";
 const BOSS_BAR_ID: &str = "cursedwalking:horde";
-const AMMO: [&str; 3] = ["cursedwalking:pistol_ammo", "cursedwalking:shotgun_shell", "cursedwalking:rifle_ammo"];
-const GUNS: [&str; 3] = ["cursedwalking:pistol", "cursedwalking:shotgun", "cursedwalking:rifle"];
 
 /// Muzzle smoke and the spark where a shot lands, requested at registration.
 static PARTICLES: OnceLock<(ParticleKey, ParticleKey)> = OnceLock::new();
@@ -114,8 +119,18 @@ struct State {
     screamed: HashMap<u32, i64>,
     /// Bandage, medkit and antidote, looked up once the server has started.
     loot_keys: Option<[ItemKey; 3]>,
-    /// Ammo and guns, in `AMMO` and `GUNS` order.
-    gun_keys: Option<([ItemKey; 3], [ItemKey; 3])>,
+    /// Ammo, guns and attachments, looked up once the server has started.
+    gun_keys: Option<GunKeys>,
+    /// The game time each player's gun may fire again.
+    next_shot: HashMap<u128, i64>,
+    reloads: Vec<gunplay::Reload>,
+}
+
+#[derive(Clone)]
+struct GunKeys {
+    ammo: Vec<(Ammo, ItemKey)>,
+    guns: Vec<(Gun, ItemKey)>,
+    attachments: Vec<ItemKey>,
 }
 
 impl State {
@@ -132,6 +147,67 @@ impl Hooks for Mod {
             let key = r.item_key(gun.spec().item);
             r.item_part(key, GunPart(gun));
         }
+        for (id, key) in [(gunclient::RELOAD_KEY, "key.keyboard.r"), (gunclient::FIT_KEY, "key.keyboard.z")] {
+            r.register_key_mapping(
+                KeyRegistration::new(id, key)
+                    .label(&format!("key.cursedwalking.{id}"))
+                    .category("key.categories.cursedwalking")
+                    .context(KeyConflictContext::InGame),
+            );
+        }
+        let (server, client) = gunplay::handlers();
+        r.payload_handlers().registrar("1").play_bidirectional(gunplay::channel(), server, Some(client));
+    }
+
+    // ------------------------------------------------------------ guns, client side
+
+    /// A gun's left click fires it, and does nothing else: no digging, no swing.
+    fn interaction_key_mapping_triggered(&self, host: &mut dyn ClientHost, event: &mut InteractionKeyMappingTriggeredEvent) -> Flow {
+        if gunclient::swallow_attack(&*host, event.key, event.attempt) {
+            event.swing_hand = false;
+            return Flow::Cancel;
+        }
+        Flow::Continue
+    }
+
+    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {
+        gunclient::tick(host);
+    }
+
+    fn compute_fov_modifier(&self, host: &dyn ClientHost, event: &mut ComputeFovModifierEvent<'_>) {
+        gunclient::fov_modifier(host, &mut event.modifier);
+    }
+
+    fn render_gui_post(&self, host: &dyn ClientHost, event: &mut RenderGuiPostEvent<'_>) {
+        gunclient::hud(host, event.draw);
+    }
+
+    // ------------------------------------------------------------ guns, server side
+
+    fn server_tick(&self, host: &mut dyn ServerHost, event: &mut ServerTickEvent<'_>) {
+        if !matches!(event.phase, mod_api::ServerTickPhase::ServerTickEnd { world_running: true }) {
+            return;
+        }
+        if let Ok(mut state) = STATE.try_lock() {
+            gunplay::tick_reloads(host, &mut state);
+        }
+    }
+
+    /// The server's half of a gun's left click doing nothing, should a client's slip through.
+    fn attack_entity(&self, host: &mut dyn ServerHost, _event: &mut AttackEntityEvent<'_>) -> Flow {
+        if gunplay::acting_player_holds_gun(&*host) { Flow::Cancel } else { Flow::Continue }
+    }
+
+    fn left_click_block(&self, host: &mut dyn ServerHost, _event: &mut LeftClickBlockEvent) -> Flow {
+        if gunplay::acting_player_holds_gun(&*host) { Flow::Cancel } else { Flow::Continue }
+    }
+
+    /// Bullets ignore the moment of invulnerability after a hit, so automatic fire lands.
+    fn living_incoming_damage(&self, _level: &mut dyn LevelRandomHost, event: &mut LivingIncomingDamageEvent<'_>) -> Flow {
+        if event.source.damage_type == gunplay::BULLET {
+            event.container.set_post_attack_invulnerability_ticks(0);
+        }
+        Flow::Continue
     }
 
     // ------------------------------------------------------------ config
@@ -161,9 +237,11 @@ impl Hooks for Mod {
             state.loot_keys = Some([a, b, c]);
         }
         let key = |id: &str| Identifier::parse(id).ok().and_then(|id| host.item_key(&id));
-        if let ([Some(a), Some(b), Some(c)], [Some(d), Some(e), Some(f)]) = (AMMO.map(key), GUNS.map(key)) {
-            state.gun_keys = Some(([a, b, c], [d, e, f]));
-        }
+        state.gun_keys = Some(GunKeys {
+            ammo: Ammo::ALL.into_iter().filter_map(|a| Some((a, key(a.item())?))).collect(),
+            guns: Gun::ALL.into_iter().filter_map(|g| Some((g, key(g.spec().item)?))).collect(),
+            attachments: Attachment::ALL.into_iter().filter_map(|a| key(a.item())).collect(),
+        });
         let cap = state.cfg.monster_cap;
         drop(state);
         if let Some(level) = host.level(OVERWORLD) {
@@ -252,7 +330,8 @@ impl Hooks for Mod {
         if event.kind != "minecraft:player" || event.source.causing <= 0 || event.container.health_damage() <= 0.0 {
             return;
         }
-        let mut state = STATE.lock().unwrap();
+        // A shot holds the state while it hurts, and a zombie's bite is never a bullet.
+        let Ok(mut state) = STATE.try_lock() else { return };
         if state.cfg.infection_enabled {
             state.pending_bites.push((event.entity, event.source.causing));
         }
@@ -362,16 +441,28 @@ impl Hooks for Mod {
         let o = event.context.origin;
         let seed = rules::pos_hash([o[0] as i32, o[1] as i32, o[2] as i32], 0x100D) as i64;
         let mut rolls = vec![(keys[0], cfg.loot_bandage, 3), (keys[1], cfg.loot_medkit, 1), (keys[2], cfg.loot_antidote, 1)];
-        if let (true, Some((ammo, guns))) = (cfg.guns_enabled, state.gun_keys) {
+        if let (true, Some(keys)) = (cfg.guns_enabled, state.gun_keys.clone()) {
             let rng = state.rng(seed);
-            let kind = (rng.next_u64() % 3) as usize;
-            rolls.push((ammo[kind], cfg.loot_ammo, [12, 6, 6][kind]));
-            rolls.push((guns[(rng.next_u64() % 3) as usize], cfg.loot_gun, 1));
+            if let Some(&(ammo, key)) = pick(&keys.ammo, rng) {
+                rolls.push((key, cfg.loot_ammo, ammo.loot_count()));
+            }
+            // Advanced guns turn up a quarter as often as the basic ones.
+            let weighted: Vec<ItemKey> = keys
+                .guns
+                .iter()
+                .flat_map(|&(g, k)| std::iter::repeat_n(k, if g.spec().tier == Tier::Advanced { 1 } else { 4 }))
+                .collect();
+            if let Some(&key) = pick(&weighted, rng) {
+                rolls.push((key, cfg.loot_gun, 1));
+            }
+            if let Some(&key) = pick(&keys.attachments, rng) {
+                rolls.push((key, cfg.loot_attachment, 1));
+            }
         }
         let rng = state.rng(seed);
         for (key, chance, most) in rolls {
             if rng.chance(chance) {
-                let count = 1 + (rng.next_u64() % most) as u32;
+                let count = 1 + (rng.next_u64() % most as u64) as u32;
                 if let Some(stack) = ItemStack::new(key, count) {
                     event.drops.push(stack);
                 }
@@ -390,12 +481,26 @@ impl Hooks for Mod {
             return;
         }
         let Ok(mut state) = STATE.try_lock() else { return };
-        let (chance, enabled, Some((ammo, _))) = (state.cfg.military_ammo_drop, state.cfg.guns_enabled, state.gun_keys) else { return };
+        let (chance, enabled, Some(keys)) = (state.cfg.military_ammo_drop, state.cfg.guns_enabled, state.gun_keys.clone()) else { return };
         let rng = state.rng(id as i64);
-        if enabled && rng.chance(chance) {
-            let kind = if rng.chance(0.7) { 0 } else { 1 };
-            let count = 2 + (rng.next_u64() % 5) as u32;
-            if let Some(stack) = ItemStack::new(ammo[kind], count) {
+        if !enabled {
+            return;
+        }
+        // Soldiers carry the common calibres, and now and then a part off their rifle.
+        let common: Vec<ItemKey> = keys
+            .ammo
+            .iter()
+            .filter(|(a, _)| matches!(a, Ammo::Nine | Ammo::Nato556 | Ammo::Soviet762 | Ammo::TwelveGauge))
+            .map(|&(_, k)| k)
+            .collect();
+        if rng.chance(chance) {
+            let count = 2 + (rng.next_u64() % 7) as u32;
+            if let Some(stack) = pick(&common, rng).and_then(|&k| ItemStack::new(k, count)) {
+                event.drops.push(stack);
+            }
+        }
+        if rng.chance(chance * 0.1) {
+            if let Some(stack) = pick(&keys.attachments, rng).and_then(|&k| ItemStack::new(k, 1)) {
                 event.drops.push(stack);
             }
         }
@@ -821,110 +926,55 @@ struct GunPart(Gun);
 
 #[mod_api::horizon_part]
 impl ItemPart for GunPart {
-    /// Right-clicking with a gun fires it, on the server; the client only keeps its hands still.
-    fn use_item(&self, host: HostSide, event: &mut UseItemEvent<'_>) -> Option<InteractionResult> {
-        let id = match &host {
-            HostSide::Server(h) => event.stack.item().id(&**h),
-            HostSide::Client(h) => event.stack.item().id(&**h),
-        };
-        Gun::from_item(&id)?;
-        let HostSide::Server(host) = host else { return Some(InteractionResult::Consume) };
-        let player = host.player(event.player)?;
-        let Ok(mut state) = STATE.try_lock() else { return Some(InteractionResult::Consume) };
-        if !state.cfg.guns_enabled {
-            return Some(InteractionResult::Pass);
+    /// A gun is not swung.
+    fn on_entity_swing(&self, _host: HostSide, _event: &mut OnEntitySwingEvent<'_>) -> Flow {
+        Flow::Cancel
+    }
+
+    /// Right click is held to aim, as long as the player likes.
+    fn use_duration(&self, _host: &dyn Host, event: &mut UseDurationEvent<'_>) {
+        event.duration = 72000;
+    }
+
+    /// Firing and reloading rewrite the stack: that is no reason to lower and raise the gun.
+    fn should_cause_reequip_animation(&self, _host: &dyn ClientHost, event: &mut ShouldCauseReequipAnimationEvent<'_>) {
+        if !event.slot_changed && event.old.is_some_and(|old| old.same_item(event.stack)) {
+            event.reequip = false;
         }
-        fire(host, &mut state, player, self.0, event.hand);
-        Some(InteractionResult::Consume)
+    }
+
+    fn item_bar(&self, _host: &dyn ClientHost, event: &mut ItemBarEvent<'_>) {
+        *event.bar = Some(gunclient::bar(self.0, &gunplay::gun_data(event.stack)));
+    }
+
+    fn tooltip(&self, _host: &dyn ClientHost, event: &mut TooltipEvent<'_>) {
+        let spec = self.0.spec();
+        let data = gunplay::gun_data(event.stack);
+        let stats = data.stats(self.0);
+        let mode = match spec.mode {
+            guns::FireMode::Auto => "Automatic",
+            guns::FireMode::Semi => "Semi-automatic",
+            guns::FireMode::Manual => "Manual action",
+        };
+        let lines = [
+            (format!("{} / {} rounds", data.loaded, stats.magazine), 0xFFFFFF),
+            (format!("{mode}, {} damage{}", stats.damage, if spec.pellets > 1 { format!(" x{}", spec.pellets) } else { String::new() }), 0xAAAAAA),
+            (format!("Takes {}", spec.ammo.name()), 0xAAAAAA),
+        ];
+        for (line, colour) in lines {
+            event.lines.push((Text::literal(line), colour | 0xFF000000));
+        }
+        for name in gunplay::fitted_names(&data) {
+            event.lines.push((Text::literal(format!("+ {name}")), 0xFF55FFFF));
+        }
+        if spec.tier == Tier::Advanced {
+            event.lines.push((Text::literal("Advanced"), 0xFFAA55FF));
+        }
     }
 }
 
-/// One trigger pull: spend a round (none in creative), fire every pellet, wear the gun, make
-/// the noise. With no ammo it only clicks.
-fn fire(host: &mut dyn ServerHost, state: &mut State, player: PlayerRef, gun: Gun, hand: Hand) {
-    let spec = gun.spec();
-    let shooter = player.entity();
-    let (Some(level), Some(eye), Some(aim)) = (shooter.level(&*host), shooter.eye_position(&*host), shooter.view_vector(&*host)) else {
-        return;
-    };
-    let creative = player.is_creative(&*host) == Some(true);
-    if !creative && !take_ammo(host, player, spec.ammo) {
-        level.play_sound(host, "minecraft:block.dispenser.fail", eye, SoundSource::Players, 0.8, 1.6);
-        player.set_item_cooldown(host, spec.item, 10);
-        return;
-    }
-    player.set_item_cooldown(host, spec.item, spec.cooldown);
-    level.play_sound(host, "minecraft:entity.firework_rocket.blast", eye, SoundSource::Players, 2.5, spec.pitch * 0.5);
-    level.play_sound(host, "minecraft:entity.generic.explode", eye, SoundSource::Players, 0.6, spec.pitch);
-    let (smoke, spark) = PARTICLES.get().copied().unzip();
-    let muzzle = [eye[0] + aim[0], eye[1] + aim[1] - 0.1, eye[2] + aim[2]];
-    if let Some(smoke) = smoke {
-        level.send_particles(host, &ParticleOptions::simple(smoke), None, muzzle, [0.05; 3], 0.01, 4);
-    }
-
-    // Each pellet stops at the first block or body; a body's hits add up into one blow, as a
-    // mob shrugs off a second hit in the same instant.
-    let aim = guns::normalize(aim);
-    let reach = [aim[0] * spec.range, aim[1] * spec.range, aim[2] * spec.range];
-    let (lo, hi) = (
-        [eye[0].min(eye[0] + reach[0]) - 2.0, eye[1].min(eye[1] + reach[1]) - 2.0, eye[2].min(eye[2] + reach[2]) - 2.0],
-        [eye[0].max(eye[0] + reach[0]) + 2.0, eye[1].max(eye[1] + reach[1]) + 2.0, eye[2].max(eye[2] + reach[2]) + 2.0],
-    );
-    let bodies: Vec<(EntityRef, [[f64; 3]; 2])> = level
-        .entities_in(&*host, lo, hi)
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|e| e.id() != shooter.id() && host.living(*e).is_some())
-        .filter_map(|e| Some((e, e.bounding_box(&*host)?)))
-        .collect();
-    let (mult, head) = (state.cfg.gun_damage_multiplier as f32, state.cfg.headshot_multiplier as f32);
-    let dirs = guns::pellet_directions(aim, spec.pellets, spec.spread, state.rng(0));
-    let mut damage: Vec<(EntityRef, f32)> = Vec::new();
-    for dir in dirs {
-        let end = [eye[0] + dir[0] * spec.range, eye[1] + dir[1] * spec.range, eye[2] + dir[2] * spec.range];
-        let wall = level
-            .clip(&*host, eye, end, ClipBlock::Collider, ClipFluid::None)
-            .filter(|h| !h.miss)
-            .map_or(spec.range, |h| dist(eye, h.location));
-        let hit = bodies
-            .iter()
-            .filter_map(|(e, b)| Some((*e, *b, guns::ray_box(eye, dir, b[0], b[1], wall)?)))
-            .min_by(|a, b| a.2.total_cmp(&b.2));
-        let (at, body) = match hit {
-            Some((e, b, t)) => ([eye[0] + dir[0] * t, eye[1] + dir[1] * t, eye[2] + dir[2] * t], Some((e, b))),
-            None => ([eye[0] + dir[0] * wall, eye[1] + dir[1] * wall, eye[2] + dir[2] * wall], None),
-        };
-        if let Some(spark) = spark {
-            level.send_particles(host, &ParticleOptions::simple(spark), None, at, [0.05; 3], 0.1, 3);
-        }
-        if let Some((e, b)) = body {
-            let amount = spec.damage * mult * if guns::is_headshot(at[1], b[0][1], b[1][1]) { head } else { 1.0 };
-            match damage.iter_mut().find(|(d, _)| d.id() == e.id()) {
-                Some((_, total)) => *total += amount,
-                None => damage.push((e, amount)),
-            }
-        }
-    }
-    for (e, amount) in damage {
-        e.hurt(host, "minecraft:player_attack", amount, Some(shooter), Some(shooter));
-    }
-
-    if !creative {
-        if let Some(living) = host.living(shooter) {
-            let slot = if matches!(hand, Hand::Off) { EquipmentSlot::OffHand } else { EquipmentSlot::MainHand };
-            living.hurt_and_break(host, slot, 1);
-        }
-    }
-    if state.cfg.noise_enabled && state.cfg.gunshots_heard {
-        state.noises.push((level.dimension_id().to_owned(), eye, spec.noise));
-    }
-}
-
-/// Takes one round of `ammo` from the player's inventory, if they have any.
-fn take_ammo(host: &mut dyn ServerHost, player: PlayerRef, ammo: &str) -> bool {
-    let slots = player.inventory_slots(&*host).unwrap_or_default();
-    let Some((slot, stack)) = slots.into_iter().find(|(_, s)| s.item().id(&*host) == ammo) else { return false };
-    player.set_inventory_slot(host, slot, stack.shrink(1)).is_ok()
+fn pick<'a, T>(items: &'a [T], rng: &mut Rng) -> Option<&'a T> {
+    if items.is_empty() { None } else { items.get((rng.next_u64() % items.len() as u64) as usize) }
 }
 
 fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
