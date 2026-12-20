@@ -46,7 +46,7 @@ use mod_api::{
     EquipmentSlot, Holder, HostSide, Hooks, Identifier, ItemStack, LevelLoadEvent, LevelRef,
     LevelTickPostEvent, LivingDamagePostEvent, LivingDeathEvent, LivingEntityUseItemFinishEvent, LivingEntityUseItemStartEvent, FoodLevelChangedEvent, PlayerLoggedInEvent, ChunkLoadEvent,
     MobSpawnPlacementCheckEvent, ModifierLifetime, PlayerRef, PlayerRespawnedEvent,
-    RegisterConfigsEvent, ServerHost, Host, LevelRandomHost, LivingRef, GameMode, Heightmap, SpawnCheck, SpawnReason, Tag, Text, Flow,
+    RegisterConfigsEvent, ServerHost, Host, LevelRandomHost, LivingRef, GameMode, Hand, LightLayer, Heightmap, SpawnCheck, SpawnReason, Tag, Text, Flow,
 };
 
 use config::Config;
@@ -355,6 +355,7 @@ impl Hooks for Mod {
                 Vec::new()
             };
             hordes(host, &mut state, level, game_time, day_time);
+            lights(host, &mut state, level, day_time);
             infection(host, &mut state);
             screamers(host, &mut state, game_time);
         }
@@ -549,6 +550,12 @@ impl Hooks for Mod {
         }
         let o = event.context.origin;
         let seed = rules::pos_hash([o[0] as i32, o[1] as i32, o[2] as i32], 0x100D) as i64;
+        // The world has been picked over: thin out the game's own loot first.
+        let rng = state.rng(seed ^ 0x5CA2CE);
+        event.drops.retain_mut(|stack| {
+            let left = rules::thinned(stack.count(), rng.chance(cfg.loot_vanilla_keep), cfg.loot_vanilla_share);
+            left > 0 && stack.set_count(left).is_ok()
+        });
         let mut rolls = vec![(keys[0], cfg.loot_bandage, 3), (keys[1], cfg.loot_medkit, 1), (keys[2], cfg.loot_antidote, 1)];
         if let (true, Some(keys)) = (cfg.guns_enabled, state.gun_keys.clone()) {
             let rng = state.rng(seed);
@@ -963,6 +970,34 @@ fn has_tag(host: &dyn Host, entity: EntityRef, tag: &str) -> bool {
 }
 
 // ---------------------------------------------------------------- noise
+
+/// At night a player standing in the light, or carrying one, can be seen from afar: idle
+/// zombies within `noise_light` walk over to look, as they do to a noise.
+fn lights(host: &mut dyn ServerHost, state: &mut State, level: LevelRef, day_time: i64) {
+    let radius = state.cfg.noise_light;
+    if !state.cfg.noise_enabled || radius <= 0.0 || !rules::is_night(day_time) {
+        return;
+    }
+    let dim = level_name(&*host, level);
+    for player in host.players().server_players() {
+        let entity = player.entity();
+        if entity.level(&*host).map(|l| level_name(&*host, l)).as_deref() != Some(dim.as_str()) {
+            continue;
+        }
+        let Some(at) = entity.position(&*host) else { continue };
+        let Some(living) = host.living(entity) else { continue };
+        let carried = [Hand::Main, Hand::Off]
+            .into_iter()
+            .filter_map(|h| living.hand_item(&*host, h))
+            .any(|s| rules::is_light_item(&s.item().id(&*host)));
+        let eye = [at[0].floor() as i32, (at[1] + 1.0).floor() as i32, at[2].floor() as i32];
+        let lit = level.brightness(&*host, LightLayer::Block, eye).unwrap_or(0) >= state.cfg.light_level as i32;
+        let hidden = player.is_spectator(&*host).unwrap_or(false) || entity.is_invisible(&*host).unwrap_or(false);
+        if (carried || lit) && !hidden {
+            state.noises.push((dim.clone(), at, radius));
+        }
+    }
+}
 
 /// Zombies that hear a noise and have nothing better to do walk over to look.
 fn hear_noises(host: &mut dyn ServerHost, state: &mut State, level: LevelRef) {

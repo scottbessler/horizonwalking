@@ -122,10 +122,16 @@ only name the game's. So the Void's terrain is the game's `caves` noise settings
 places the ores as each new Void chunk loads. A native mod could give it terrain of its own.
 The art is drawn by `mods/cursedwalking/tools/gen_void.py`.
 
+### Slice 7: light and loot
+
+| Cursed Walking feature | Here |
+| --- | --- |
+| Zombies drawn to light | At night, a player standing in block light of 10 or more (by torches, a lit base) or holding a torch, lantern or other light is seen from 24 blocks away: idle zombies in range walk over, through walls or not. Spectators and invisible players aren't. Set `noise_light = 0` to turn it off. |
+| Scarce loot | The game's own chest loot is picked over: each stack is kept with a 55% chance and then holds half its items, rounded up (`loot_vanilla_keep`, `loot_vanilla_share`). Medical supplies, ammo and guns still turn up on top. |
+
 ### Not yet (later slices)
 
-Ruined cities and underground labyrinths, scarcer chest loot,
-zombies drawn to light, a gunsmith table, gun sounds of their own, Create-style machines and trains, and a pack definition that pulls in
+Ruined cities and underground labyrinths, a gunsmith table, gun sounds of their own, Create-style machines and trains, and a pack definition that pulls in
 carried-over content mods.
 
 ## Status
@@ -202,6 +208,15 @@ Slice 6 was checked the same way:
 - Exit: climbing to y 117 put the player back in the Overworld on the ground at the same x and
   z, with "You climb out of the Void".
 - Bismuth armour: the full set gave 24 armour and 16 toughness, and showed its worn look.
+
+Slice 7 was checked the same way, with the player sealed in a stone box at night and six
+zombies 20 blocks away:
+
+- Empty-handed in the dark, they stayed 13 to 23 blocks away after 14 s. Holding a torch or a
+  lantern, all six came to the box (about 3 blocks). A torch placed in the box did the same. A
+  held torch at noon did not.
+- 20 dungeon chests rolled straight from the game's table held 456 items. 20 opened in game held
+  151 of the game's items, plus 26 of the mod's own.
 
 To move to a newer Horizon, run `cargo horizon-mod update --horizon <build>` and rebuild. Handle
 methods differ between builds.

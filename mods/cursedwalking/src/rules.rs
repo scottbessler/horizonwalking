@@ -204,6 +204,30 @@ pub fn time_of_day(day_time: i64) -> i64 {
     day_time.rem_euclid(TICKS_PER_DAY)
 }
 
+/// Whether it is dark out: from dusk (13000) to dawn (23000), as zombies stop burning.
+pub fn is_night(day_time: i64) -> bool {
+    (13_000..23_000).contains(&time_of_day(day_time))
+}
+
+/// Items that give light in the hand, which draw zombies at night.
+pub fn is_light_item(id: &str) -> bool {
+    matches!(
+        id,
+        "minecraft:torch" | "minecraft:soul_torch" | "minecraft:copper_torch" | "minecraft:lantern"
+            | "minecraft:soul_lantern" | "minecraft:copper_lantern" | "minecraft:glowstone"
+            | "minecraft:jack_o_lantern" | "minecraft:sea_lantern" | "minecraft:shroomlight"
+            | "minecraft:lava_bucket"
+    )
+}
+
+/// What is left of a stack of the game's own chest loot: none, or `share` of it rounded up.
+pub fn thinned(count: u32, keep: bool, share: f64) -> u32 {
+    if !keep || count == 0 {
+        return 0;
+    }
+    ((count as f64 * share).ceil() as u32).clamp(1, count)
+}
+
 /// Bonuses for zombies that spawn on `day`: linear per day after the grace period, capped.
 pub fn day_scaling(cfg: &Config, day: i64) -> Stats {
     let days = (day - cfg.scaling_grace_days as i64).max(0) as f64;
@@ -467,5 +491,22 @@ mod tests {
         let cfg = Config { infection_ticks_to_death: 1000, medkit_infection_delay: 0.25, ..Config::default() };
         assert_eq!(treated(&cfg, 900), 650);
         assert_eq!(treated(&cfg, 100), 1);
+    }
+
+    #[test]
+    fn night_and_light() {
+        assert!(!is_night(6000) && is_night(18000) && is_night(24000 * 5 + 13000) && !is_night(23500));
+        assert!(is_light_item("minecraft:torch") && is_light_item("minecraft:lantern"));
+        assert!(!is_light_item("minecraft:stick"));
+    }
+
+    #[test]
+    fn vanilla_loot_thins() {
+        assert_eq!(thinned(10, false, 0.5), 0);
+        assert_eq!(thinned(10, true, 0.5), 5);
+        assert_eq!(thinned(3, true, 0.5), 2);
+        assert_eq!(thinned(1, true, 0.5), 1);
+        assert_eq!(thinned(7, true, 1.0), 7);
+        assert_eq!(thinned(7, true, 0.0), 1);
     }
 }

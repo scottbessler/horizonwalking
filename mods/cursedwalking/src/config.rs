@@ -38,6 +38,10 @@ pub struct Config {
     /// How far zombies hear a player break a block, and an explosion.
     pub noise_block_break: f64,
     pub noise_explosion: f64,
+    /// At night, how far zombies see a player in the light or carrying one (0 turns it off).
+    pub noise_light: f64,
+    /// The block light, 0 to 15, a player must stand in to be seen from afar at night.
+    pub light_level: u32,
 
     // -- Day scaling
     /// Days before scaling starts.
@@ -82,6 +86,10 @@ pub struct Config {
 
     // -- Loot
     pub loot_enabled: bool,
+    /// The game's own chest loot is scarce: each stack is kept with this chance, and then keeps
+    /// this share of its items (rounded up).
+    pub loot_vanilla_keep: f64,
+    pub loot_vanilla_share: f64,
     /// Chance (0..1) each kind of medical item turns up in a freshly filled chest.
     pub loot_bandage: f64,
     pub loot_medkit: f64,
@@ -136,6 +144,8 @@ impl Default for Config {
             noise_enabled: true,
             noise_block_break: 12.0,
             noise_explosion: 64.0,
+            noise_light: 24.0,
+            light_level: 10,
             scaling_grace_days: 3,
             health_per_day: 0.02,
             damage_per_day: 0.015,
@@ -158,6 +168,8 @@ impl Default for Config {
             infection_turns_on_death: true,
             medkit_infection_delay: 0.25,
             loot_enabled: true,
+            loot_vanilla_keep: 0.55,
+            loot_vanilla_share: 0.5,
             loot_bandage: 0.35,
             loot_medkit: 0.10,
             loot_antidote: 0.06,
@@ -207,6 +219,8 @@ bloater_breaks_blocks = false
 noise_enabled = true
 noise_block_break = 12.0          # blocks away a player breaking a block is heard
 noise_explosion = 64.0
+noise_light = 24.0                # at night, zombies this far away see a player who is lit up
+light_level = 10                  # ...standing in at least this block light, or holding a torch or lantern
 
 # --- Difficulty scaling by days survived
 scaling_grace_days = 3
@@ -235,8 +249,11 @@ infection_ticks_to_death = 24000
 infection_turns_on_death = true
 medkit_infection_delay = 0.25     # share of the full course a medkit pushes the infection back
 
-# --- Medical loot in freshly opened chests
+# --- Chest loot. The game's own is scarce: each stack is kept with loot_vanilla_keep, then keeps
+#     loot_vanilla_share of its items. Medical supplies, ammo and guns turn up on top.
 loot_enabled = true
+loot_vanilla_keep = 0.55
+loot_vanilla_share = 0.5
 loot_bandage = 0.35
 loot_medkit = 0.10
 loot_antidote = 0.06
@@ -313,6 +330,8 @@ impl Config {
             "noise_enabled" => b(v, &mut self.noise_enabled),
             "noise_block_break" => f(v, &mut self.noise_block_break),
             "noise_explosion" => f(v, &mut self.noise_explosion),
+            "noise_light" => f(v, &mut self.noise_light),
+            "light_level" => u(v, &mut self.light_level),
             "scaling_grace_days" => u(v, &mut self.scaling_grace_days),
             "health_per_day" => f(v, &mut self.health_per_day),
             "damage_per_day" => f(v, &mut self.damage_per_day),
@@ -341,6 +360,8 @@ impl Config {
             "loot_ammo" => f(v, &mut self.loot_ammo),
             "loot_gun" => f(v, &mut self.loot_gun),
             "loot_attachment" => f(v, &mut self.loot_attachment),
+            "loot_vanilla_keep" => f(v, &mut self.loot_vanilla_keep),
+            "loot_vanilla_share" => f(v, &mut self.loot_vanilla_share),
             "guns_enabled" => b(v, &mut self.guns_enabled),
             "gun_damage_multiplier" => f(v, &mut self.gun_damage_multiplier),
             "headshot_multiplier" => f(v, &mut self.headshot_multiplier),
@@ -368,6 +389,8 @@ impl Config {
             &mut self.loot_ammo,
             &mut self.loot_gun,
             &mut self.loot_attachment,
+            &mut self.loot_vanilla_keep,
+            &mut self.loot_vanilla_share,
             &mut self.military_ammo_drop,
         ] {
             *v = v.clamp(0.0, 1.0);
