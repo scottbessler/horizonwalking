@@ -156,9 +156,32 @@ not noise settings. Spacing and biomes are in `data/cursedwalking/worldgen/`.
 The maze is a perfect maze (one way to every cell), worked out from the seed in
 `mods/cursedwalking/src/labyrinth.rs`.
 
+### Slice 10: gun sounds
+
+Guns no longer borrow vanilla sounds. Each class has its own shot, three takes of it so bursts
+don't repeat, heard up to 96 blocks away (the zombies' hearing is set apart, per gun):
+
+| Sound | Guns |
+| --- | --- |
+| Pistol | Pistol, M1911 |
+| Magnum | Desert Eagle |
+| SMG | MP5, Vector |
+| Rifle | M4A1, AK-47, M249 |
+| Marksman | M14, hunting rifle |
+| Shotgun | Shotgun, AA-12 |
+| Suppressed | any gun with a suppressor |
+
+Mechanical sounds: a dry click when empty, the magazine coming out and going in on a reload, a
+shell going in for each shell of a tube-fed gun, and the pump or bolt cycling. Every sound has
+a subtitle.
+
+The sounds are synthesized, not recorded, by `mods/cursedwalking/tools/gen_sounds.py`. It
+needs `pip install numpy soundfile` (soundfile encodes Ogg Vorbis), so the build doesn't run
+it: rerun it after changing a sound and commit the `.ogg` files.
+
 ### Not yet (later slices)
 
-A gunsmith table, gun sounds of their own, Create-style machines and trains, and a pack definition that pulls in
+A gunsmith table, Create-style machines and trains, and a pack definition that pulls in
 carried-over content mods.
 
 ## Status
@@ -262,6 +285,15 @@ Slice 9 was checked the same way, in a new world:
   loot), 9 spawners, 4 soul lanterns and no water or lava.
 - In the treasure room, 13 zombies were within 40 blocks and attacked at once.
 
+Slice 10 was checked the same way:
+
+- Measured before shipping: every file is mono with peaks under 0.9, and the shots are ordered
+  from deep to bright as meant (spectral centroid: shotgun 358 Hz, marksman 459, magnum 578,
+  rifle 689, pistol 868, SMG 1260).
+- In game, firing an empty M4A1, reloading it and firing a burst, then loading and firing the
+  shotgun, made the client decode 11 of the new files, with no missing-sound or decode errors
+  in the log.
+
 To move to a newer Horizon, run `cargo horizon-mod update --horizon <build>` and rebuild. Handle
 methods differ between builds.
 
@@ -318,5 +350,6 @@ Put the `.hmod` in `/tmp/hzn/game/horizon-mods/`, and `mod.cursedwalking:true` i
 - `mods/cursedwalking/src/labyrinth.rs` holds the labyrinth structure type: the maze, its chests, spawners and shaft.
 - `mods/cursedwalking/src/void.rs` holds the Void: its settings, entrance, travel and ore placement.
 - `mods/cursedwalking/tools/gen_void.py` draws the Void's ores and Bismuth armour and writes their blocks, items, loot and recipes.
+- `mods/cursedwalking/tools/gen_sounds.py` synthesizes the gun sounds and writes `sounds.json` and subtitles.
 - `mods/cursedwalking/tools/gen_guns.py` draws the gun art and writes the gun items, models and recipes.
 - `mods/cursedwalking/data`, `assets` hold the items, recipes, models, textures and names.

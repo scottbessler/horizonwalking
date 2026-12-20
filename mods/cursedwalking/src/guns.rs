@@ -158,6 +158,20 @@ pub enum Gun {
     Rifle,
 }
 
+impl Gun {
+    /// The sound event of its shot (`assets/cursedwalking/sounds.json`).
+    pub fn shot_sound(self) -> &'static str {
+        match self {
+            Gun::Pistol | Gun::M1911 => "cursedwalking:gun.pistol",
+            Gun::DesertEagle => "cursedwalking:gun.magnum",
+            Gun::Mp5 | Gun::Vector => "cursedwalking:gun.smg",
+            Gun::M4a1 | Gun::Ak47 | Gun::M249 => "cursedwalking:gun.rifle",
+            Gun::M14 | Gun::Rifle => "cursedwalking:gun.marksman",
+            Gun::Shotgun | Gun::Aa12 => "cursedwalking:gun.shotgun",
+        }
+    }
+}
+
 /// What a gun does, before attachments.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GunSpec {
@@ -185,8 +199,6 @@ pub struct GunSpec {
     pub range: f64,
     /// Blocks away zombies hear the shot.
     pub noise: f64,
-    /// Pitch of the shot's sound: higher for smaller guns.
-    pub pitch: f32,
     /// The attachment slots it has, as `Slot::bit`s.
     pub slots: u8,
 }
@@ -230,7 +242,6 @@ impl Gun {
             effective: 24.0,
             range: 48.0,
             noise: 48.0,
-            pitch: 1.6,
             slots: SIGHT | MUZZLE | MAG,
         };
         match self {
@@ -242,7 +253,6 @@ impl Gun {
                 interval: 4,
                 magazine: 8,
                 recoil: 3.5,
-                pitch: 1.4,
                 ..base
             },
             Gun::DesertEagle => GunSpec {
@@ -257,7 +267,6 @@ impl Gun {
                 effective: 32.0,
                 range: 64.0,
                 noise: 64.0,
-                pitch: 1.0,
                 ..base
             },
             Gun::Mp5 => GunSpec {
@@ -285,7 +294,6 @@ impl Gun {
                 hip_spread: 0.05,
                 aim_spread: 0.015,
                 recoil: 1.0,
-                pitch: 1.5,
                 slots: SIGHT | MUZZLE | GRIP | MAG,
                 ..base
             },
@@ -303,7 +311,6 @@ impl Gun {
                 effective: 48.0,
                 range: 96.0,
                 noise: 64.0,
-                pitch: 1.3,
                 slots: SIGHT | MUZZLE | GRIP | MAG,
                 ..base
             },
@@ -321,7 +328,6 @@ impl Gun {
                 effective: 48.0,
                 range: 96.0,
                 noise: 64.0,
-                pitch: 1.1,
                 slots: SIGHT | MUZZLE | GRIP | MAG,
                 ..base
             },
@@ -340,7 +346,6 @@ impl Gun {
                 effective: 48.0,
                 range: 96.0,
                 noise: 80.0,
-                pitch: 1.0,
                 slots: SIGHT | GRIP,
                 ..base
             },
@@ -360,7 +365,6 @@ impl Gun {
                 effective: 8.0,
                 range: 24.0,
                 noise: 64.0,
-                pitch: 0.9,
                 slots: SIGHT | GRIP,
                 ..base
             },
@@ -380,7 +384,6 @@ impl Gun {
                 effective: 8.0,
                 range: 24.0,
                 noise: 64.0,
-                pitch: 0.8,
                 slots: SIGHT | GRIP | MAG,
                 ..base
             },
@@ -397,7 +400,6 @@ impl Gun {
                 effective: 64.0,
                 range: 112.0,
                 noise: 80.0,
-                pitch: 1.1,
                 slots: SIGHT | MUZZLE | GRIP | MAG,
                 ..base
             },
@@ -416,7 +418,6 @@ impl Gun {
                 effective: 96.0,
                 range: 128.0,
                 noise: 80.0,
-                pitch: 1.2,
                 slots: SIGHT | MUZZLE,
                 ..base
             },

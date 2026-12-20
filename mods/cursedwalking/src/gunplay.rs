@@ -215,7 +215,7 @@ fn fire(host: &mut dyn ServerHost, state: &mut State, player: PlayerRef, aiming:
     let stats = data.stats(gun);
     let creative = player.is_creative(&*host) == Some(true);
     if data.loaded == 0 && !creative {
-        level.play_sound(host, "minecraft:block.dispenser.fail", eye, SoundSource::Players, 0.8, 1.6);
+        level.play_sound(host, "cursedwalking:gun.dry", eye, SoundSource::Players, 0.8, 1.0);
         state.next_shot.insert(player.uuid(), now + 6);
         say(host, player, "Empty: press R to reload".into());
         return;
@@ -230,15 +230,15 @@ fn fire(host: &mut dyn ServerHost, state: &mut State, player: PlayerRef, aiming:
         player.set_item_cooldown(host, spec.item, spec.interval as i32);
     }
 
+    // A shot carries: volume 6 is heard 96 blocks off. A little pitch play keeps bursts alive.
+    let pitch = 0.96 + (now % 7) as f32 * 0.013;
     if stats.suppressed {
-        level.play_sound(host, "minecraft:entity.arrow.shoot", eye, SoundSource::Players, 0.6, spec.pitch * 1.4);
-        level.play_sound(host, "minecraft:block.piston.contract", eye, SoundSource::Players, 0.25, 2.0);
+        level.play_sound(host, "cursedwalking:gun.suppressed", eye, SoundSource::Players, 1.2, pitch);
     } else {
-        level.play_sound(host, "minecraft:entity.firework_rocket.blast", eye, SoundSource::Players, 2.5, spec.pitch * 0.5);
-        level.play_sound(host, "minecraft:entity.generic.explode", eye, SoundSource::Players, 0.6, spec.pitch);
+        level.play_sound(host, gun.shot_sound(), eye, SoundSource::Players, 6.0, pitch);
     }
     if spec.mode == FireMode::Manual {
-        level.play_sound(host, "minecraft:item.crossbow.loading_middle", eye, SoundSource::Players, 0.7, 1.3);
+        level.play_sound(host, "cursedwalking:gun.cycle", eye, SoundSource::Players, 0.9, 1.0);
     }
     let (smoke, spark) = PARTICLES.get().copied().unzip();
     let muzzle = [eye[0] + aim[0], eye[1] + aim[1] - 0.1, eye[2] + aim[2]];
@@ -320,7 +320,8 @@ fn start_reload(host: &mut dyn ServerHost, state: &mut State, player: PlayerRef)
         return;
     };
     let Some(now) = level.game_time(&*host) else { return };
-    level.play_sound(host, "minecraft:item.crossbow.loading_start", at, SoundSource::Players, 0.8, 1.2);
+    let sound = if spec.one_by_one { "cursedwalking:gun.shell_in" } else { "cursedwalking:gun.mag_out" };
+    level.play_sound(host, sound, at, SoundSource::Players, 0.9, 1.0);
     state.reloads.push(Reload { player: player.uuid(), slot, gun, done_at: now + spec.reload as i64 });
 }
 
@@ -355,11 +356,15 @@ pub fn tick_reloads(host: &mut dyn ServerHost, state: &mut State) {
         let more = spec.one_by_one && data.loaded < magazine && (creative || have > got);
         level.play_sound(
             host,
-            if more { "minecraft:item.crossbow.loading_middle" } else { "minecraft:item.crossbow.loading_end" },
+            match (more, spec.one_by_one) {
+                (true, _) => "cursedwalking:gun.shell_in",
+                (false, true) => "cursedwalking:gun.cycle",
+                (false, false) => "cursedwalking:gun.mag_in",
+            },
             at,
             SoundSource::Players,
-            0.8,
-            1.2,
+            0.9,
+            1.0,
         );
         if more {
             r.done_at = now + spec.reload as i64;

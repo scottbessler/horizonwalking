@@ -1,0 +1,155 @@
+{
+  "gun.pistol": {
+    "subtitle": "subtitles.cursedwalking.gun.pistol",
+    "sounds": [
+      {
+        "name": "cursedwalking:gun/pistol_1"
+      },
+      {
+        "name": "cursedwalking:gun/pistol_2"
+      },
+      {
+        "name": "cursedwalking:gun/pistol_3"
+      }
+    ]
+  },
+  "gun.magnum": {
+    "subtitle": "subtitles.cursedwalking.gun.magnum",
+    "sounds": [
+      {
+        "name": "cursedwalking:gun/magnum_1"
+      },
+      {
+        "name": "cursedwalking:gun/magnum_2"
+      },
+      {
+        "name": "cursedwalking:gun/magnum_3"
+      }
+    ]
+  },
+  "gun.smg": {
+    "subtitle": "subtitles.cursedwalking.gun.smg",
+    "sounds": [
+      {
+        "name": "cursedwalking:gun/smg_1"
+      },
+      {
+        "name": "cursedwalking:gun/smg_2"
+      },
+      {
+        "name": "cursedwalking:gun/smg_3"
+      }
+    ]
+  },
+  "gun.rifle": {
+    "subtitle": "subtitles.cursedwalking.gun.rifle",
+    "sounds": [
+      {
+        "name": "cursedwalking:gun/rifle_1"
+      },
+      {
+        "name": "cursedwalking:gun/rifle_2"
+      },
+      {
+        "name": "cursedwalking:gun/rifle_3"
+      }
+    ]
+  },
+  "gun.marksman": {
+    "subtitle": "subtitles.cursedwalking.gun.marksman",
+    "sounds": [
+      {
+        "name": "cursedwalking:gun/marksman_1"
+      },
+      {
+        "name": "cursedwalking:gun/marksman_2"
+      },
+      {
+        "name": "cursedwalking:gun/marksman_3"
+      }
+    ]
+  },
+  "gun.shotgun": {
+    "subtitle": "subtitles.cursedwalking.gun.shotgun",
+    "sounds": [
+      {
+        "name": "cursedwalking:gun/shotgun_1"
+      },
+      {
+        "name": "cursedwalking:gun/shotgun_2"
+      },
+      {
+        "name": "cursedwalking:gun/shotgun_3"
+      }
+    ]
+  },
+  "gun.suppressed": {
+    "subtitle": "subtitles.cursedwalking.gun.suppressed",
+    "sounds": [
+      {
+        "name": "cursedwalking:gun/suppressed_1"
+      },
+      {
+        "name": "cursedwalking:gun/suppressed_2"
+      },
+      {
+        "name": "cursedwalking:gun/suppressed_3"
+      }
+    ]
+  },
+  "gun.dry": {
+    "subtitle": "subtitles.cursedwalking.gun.dry",
+    "sounds": [
+      {
+        "name": "cursedwalking:gun/dry_1"
+      },
+      {
+        "name": "cursedwalking:gun/dry_2"
+      }
+    ]
+  },
+  "gun.mag_out": {
+    "subtitle": "subtitles.cursedwalking.gun.mag_out",
+    "sounds": [
+      {
+        "name": "cursedwalking:gun/mag_out_1"
+      },
+      {
+        "name": "cursedwalking:gun/mag_out_2"
+      }
+    ]
+  },
+  "gun.mag_in": {
+    "subtitle": "subtitles.cursedwalking.gun.mag_in",
+    "sounds": [
+      {
+        "name": "cursedwalking:gun/mag_in_1"
+      },
+      {
+        "name": "cursedwalking:gun/mag_in_2"
+      }
+    ]
+  },
+  "gun.shell_in": {
+    "subtitle": "subtitles.cursedwalking.gun.shell_in",
+    "sounds": [
+      {
+        "name": "cursedwalking:gun/shell_in_1"
+      },
+      {
+        "name": "cursedwalking:gun/shell_in_2"
+      }
+    ]
+  },
+  "gun.cycle": {
+    "subtitle": "subtitles.cursedwalking.gun.cycle",
+    "sounds": [
+      {
+        "name": "cursedwalking:gun/cycle_1"
+      },
+      {
+        "name": "cursedwalking:gun/cycle_2"
+      }
+    ]
+  }
+}

@@ -52,5 +52,17 @@
   "item.cursedwalking.bismuth_leggings": "Bismuth Leggings",
   "item.cursedwalking.bismuth_boots": "Bismuth Boots",
   "cursedwalking.void.enter": "You fall into the Void. Dig or build up to its roof to climb back out.",
-  "cursedwalking.void.leave": "You climb out of the Void."
+  "cursedwalking.void.leave": "You climb out of the Void.",
+  "subtitles.cursedwalking.gun.pistol": "Pistol fires",
+  "subtitles.cursedwalking.gun.magnum": "Magnum fires",
+  "subtitles.cursedwalking.gun.smg": "SMG fires",
+  "subtitles.cursedwalking.gun.rifle": "Rifle fires",
+  "subtitles.cursedwalking.gun.marksman": "Rifle fires",
+  "subtitles.cursedwalking.gun.shotgun": "Shotgun fires",
+  "subtitles.cursedwalking.gun.suppressed": "Suppressed shot",
+  "subtitles.cursedwalking.gun.dry": "Gun clicks empty",
+  "subtitles.cursedwalking.gun.mag_out": "Magazine comes out",
+  "subtitles.cursedwalking.gun.mag_in": "Magazine goes in",
+  "subtitles.cursedwalking.gun.shell_in": "Shell loaded",
+  "subtitles.cursedwalking.gun.cycle": "Gun action cycles"
 }
