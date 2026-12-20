@@ -1,5 +1,11 @@
 {
   "item.cursedwalking.antidote": "Antidote",
   "item.cursedwalking.bandage": "Bandage",
-  "item.cursedwalking.medkit": "Medkit"
+  "item.cursedwalking.medkit": "Medkit",
+  "item.cursedwalking.pistol": "Pistol",
+  "item.cursedwalking.shotgun": "Shotgun",
+  "item.cursedwalking.rifle": "Rifle",
+  "item.cursedwalking.pistol_ammo": "Pistol Ammo",
+  "item.cursedwalking.shotgun_shell": "Shotgun Shell",
+  "item.cursedwalking.rifle_ammo": "Rifle Ammo"
 }

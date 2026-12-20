@@ -11,7 +11,7 @@ later pull in any Java mods whose content Horizon can carry over.
 
 | Mod | Kind | What it does |
 | --- | --- | --- |
-| [`mods/cursedwalking`](mods/cursedwalking) | WebAssembly + content | The core loop, noise, special zombies and medical supplies (slices 1 and 2, below) |
+| [`mods/cursedwalking`](mods/cursedwalking) | WebAssembly + content | The core loop, noise, special zombies, medical supplies and guns (slices 1 to 3, below) |
 
 ### Slice 1: core gameplay
 
@@ -36,9 +36,26 @@ on first start and reloaded while the game runs.
 | Medical supplies | A **Bandage** (wool + string → 2) gives Regeneration II for 5 s. A **Medkit** (2 bandages, honey bottle, golden carrot, leather) heals 4 hearts at once, regenerates for 10 s, and pushes an infection back by a quarter of its course, without curing it. |
 | Loot | A freshly opened chest from any vanilla chest loot table can hold bandages (35%), a medkit (10%) or an antidote (6%). |
 
+### Slice 3: guns
+
+| Gun | Damage | Fire rate | Range | Ammo (crafted from) | Heard from |
+| --- | --- | --- | --- | --- | --- |
+| **Pistol** | 7 | 2 a second | 48 | Pistol Ammo ×8 (gunpowder, copper ingot) | 48 blocks |
+| **Shotgun** | 8 pellets × 4 | every 1.2 s | 20 | Shotgun Shell ×4 (gunpowder, paper, iron nugget) | 64 blocks |
+| **Rifle** | 18 | every 1.5 s | 96 | Rifle Ammo ×4 (2 gunpowder, copper ingot, iron nugget) | 80 blocks |
+
+Right-click to fire. Shots hit instantly along your aim, stop at the first block, and do 1.5×
+damage on a hit in the top quarter of a body (a headshot). Each shot uses one round, except in
+creative, and wears the gun by 1 (pistol 350 shots, shotgun 250, rifle 300). An empty gun just
+clicks. Gunfire is loud: idle zombies come to where you fired.
+
+Guns are crafted from iron ingots, a tripwire hook and planks, plus gunpowder for the shotgun and
+a spyglass for the rifle. Military zombies drop pistol ammo or shells 35% of the time, fresh
+chests hold ammo 30% of the time, and 4% hold a gun.
+
 ### Not yet (later slices)
 
-Zombies drawn to light, thirst, guns, vehicles, ruined cities, and a pack definition that pulls in
+Zombies drawn to light, thirst, reloading and magazines, vehicles, ruined cities, and a pack definition that pulls in
 carried-over content mods.
 
 ## Status
@@ -68,6 +85,18 @@ Slice 2 was checked the same way:
 - Bandage and medkit: the bandage gave Regeneration II. The medkit delayed an infection, which
   resumed and reached Turning afterwards.
 - Loot: of 9 freshly opened dungeon chests, 3 held bandages and 2 a medkit.
+
+Slice 3 was checked the same way:
+
+- Pistol: each shot used one round and did about 7 damage. The shotgun killed a zombie at 4
+  blocks in one shot.
+- Rifle: at 40 blocks it did 17.7 damage to the body and 26.6 to the head. A glass wall in the
+  way stopped the shot, and a second shot during the cooldown did not fire.
+- An empty gun clicked and used nothing, each shot wore the gun by 1, and creative used no
+  ammo.
+- A rifle shot into the sky drew idle zombies from 11 blocks to the shooter within 6 s.
+- 12 military zombies dropped 17 pistol rounds. Of 12 fresh dungeon chests, 5 held ammo and 1
+  a pistol.
 
 To move to a newer Horizon, run `cargo horizon-mod update --horizon <build>` and rebuild. Handle
 methods differ between builds.

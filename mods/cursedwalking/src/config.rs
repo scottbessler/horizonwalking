@@ -86,6 +86,20 @@ pub struct Config {
     pub loot_bandage: f64,
     pub loot_medkit: f64,
     pub loot_antidote: f64,
+    /// Chance a freshly filled chest holds ammo, and a gun.
+    pub loot_ammo: f64,
+    pub loot_gun: f64,
+
+    // -- Guns
+    pub guns_enabled: bool,
+    /// Scales every gun's damage.
+    pub gun_damage_multiplier: f64,
+    /// Damage multiplier for a hit in the top quarter of a body.
+    pub headshot_multiplier: f64,
+    /// Zombies hear gunshots (each gun has its own range).
+    pub gunshots_heard: bool,
+    /// Chance a military zombie drops ammo.
+    pub military_ammo_drop: f64,
 }
 
 impl Default for Config {
@@ -134,6 +148,13 @@ impl Default for Config {
             loot_bandage: 0.35,
             loot_medkit: 0.10,
             loot_antidote: 0.06,
+            loot_ammo: 0.30,
+            loot_gun: 0.04,
+            guns_enabled: true,
+            gun_damage_multiplier: 1.0,
+            headshot_multiplier: 1.5,
+            gunshots_heard: true,
+            military_ammo_drop: 0.35,
         }
     }
 }
@@ -199,6 +220,15 @@ loot_enabled = true
 loot_bandage = 0.35
 loot_medkit = 0.10
 loot_antidote = 0.06
+loot_ammo = 0.30
+loot_gun = 0.04
+
+# --- Guns: pistol, shotgun and rifle, each with its own ammo
+guns_enabled = true
+gun_damage_multiplier = 1.0
+headshot_multiplier = 1.5         # a hit in the top quarter of a body
+gunshots_heard = true             # zombies come to gunfire (48 to 80 blocks by gun)
+military_ammo_drop = 0.35         # chance a military zombie drops ammo
 "#;
 
 impl Config {
@@ -278,6 +308,13 @@ impl Config {
             "loot_bandage" => f(v, &mut self.loot_bandage),
             "loot_medkit" => f(v, &mut self.loot_medkit),
             "loot_antidote" => f(v, &mut self.loot_antidote),
+            "loot_ammo" => f(v, &mut self.loot_ammo),
+            "loot_gun" => f(v, &mut self.loot_gun),
+            "guns_enabled" => b(v, &mut self.guns_enabled),
+            "gun_damage_multiplier" => f(v, &mut self.gun_damage_multiplier),
+            "headshot_multiplier" => f(v, &mut self.headshot_multiplier),
+            "gunshots_heard" => b(v, &mut self.gunshots_heard),
+            "military_ammo_drop" => f(v, &mut self.military_ammo_drop),
             _ => false,
         }
     }
@@ -291,9 +328,14 @@ impl Config {
             &mut self.loot_bandage,
             &mut self.loot_medkit,
             &mut self.loot_antidote,
+            &mut self.loot_ammo,
+            &mut self.loot_gun,
+            &mut self.military_ammo_drop,
         ] {
             *v = v.clamp(0.0, 1.0);
         }
+        self.gun_damage_multiplier = self.gun_damage_multiplier.clamp(0.0, 10.0);
+        self.headshot_multiplier = self.headshot_multiplier.clamp(1.0, 10.0);
         self.screamer_radius = self.screamer_radius.clamp(0.0, 128.0);
         self.screamer_cooldown_ticks = self.screamer_cooldown_ticks.max(20);
         self.bloater_blast = self.bloater_blast.clamp(0.0, 8.0);
