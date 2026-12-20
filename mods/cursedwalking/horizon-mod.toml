@@ -1,0 +1,14 @@
+id = "cursedwalking"
+name = "Cursed Walking"
+version = "0.1.0"
+description = "A zombie apocalypse inspired by the Cursed Walking modpack: zombie variants, day scaling, horde nights and infection."
+authors = []
+# A wasm mod: Rust in src/, built to mod.wasm by `cargo horizon-mod build --wasm` against the SDK build Cargo.toml pins, beside data/ and assets/.
+api = "0.2"
+side = "both"
+# registries: "May add blocks, items, mob effects and entity types to your worlds".
+capabilities = ["registries"]
+
+[wasm]
+sha512 = "ffedafe458c5edb1893b50f655c5bcb81c4f753755b631d2f7d235d874f74d0d7a896f039abc37a81afb1de1742e5cc1ad6f6518ac720dad730ef164bb4bff8f"
+toolchain = "1.99.1 58cf8f9c35b355199727627d07ae34a4e2846d67"

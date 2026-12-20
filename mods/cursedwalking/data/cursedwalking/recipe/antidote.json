@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:glass_bottle",
+    "minecraft:golden_carrot",
+    "minecraft:fermented_spider_eye",
+    "minecraft:glistering_melon_slice"
+  ],
+  "result": { "id": "cursedwalking:antidote", "count": 1 }
+}
