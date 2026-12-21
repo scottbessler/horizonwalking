@@ -235,8 +235,20 @@ Create-style machines and trains, which need machine support Horizon's mod API d
 
 ## Status
 
-The mod is pinned to Horizon **nightly-2026-11-22** (`f1bb66f`), and was played through in that
-build by driving the game with `horizon-ctl`. Each feature was checked in game:
+The mod is pinned to Horizon **nightly-2026-12-20** (`c666da0`). Slices 1 to 12 were played
+through in nightly-2026-11-22 (`f1bb66f`) by driving the game with `horizon-ctl`. Moving to
+c666da0 needed no code changes: the update reported three changed API items, none of which
+this mod's code relies on, and all 42 tests pass. A rebuild was enough, because the older build
+imported a function the new game no longer allows wasm mods (`ClientHost::clipboard_text`), and
+the new game refused it. In c666da0 the mod loads and the starting kit is given. The gunsmith
+table opens and makes a G17. The pistol reloads, fires and kills a zombie, with its sound. The
+cities and labyrinths are found with `/locate`. In the launcher-played pack it loads with
+content from all 5 mods.
+
+To move to a later build, run `cargo horizon-mod update --horizon <short sha>` in
+`mods/cursedwalking` and rebuild. The launcher keeps only the two newest builds.
+
+Each feature was checked in game:
 
 - Spawn mix: on the same seed, creepers went from 18 to 0, skeletons from 15 to 5 and zombies
   from 7 to 9 at first load, and the cap filled to about 67 zombies.
