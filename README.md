@@ -245,6 +245,17 @@ table opens and makes a G17. The pistol reloads, fires and kills a zombie, with 
 cities and labyrinths are found with `/locate`. In the launcher-played pack it loads with
 content from all 5 mods.
 
+The rest of the mod was then re-checked in c666da0:
+
+- Infection: a bite infects, the fever stage follows, and the antidote cures. An infected player
+  who dies rises as a zombie with their name.
+- Horde night: the dusk warning and start message appear, and the waves close to within 1 to 3
+  blocks in 25 s.
+- The Void: falling through the hole at 0, -64, 0 lands in the Void, and climbing to its roof
+  returns to the Overworld.
+- Light: at night, with the player sealed in a stone box, zombies stayed 10 to 31 blocks away in
+  the dark. With a torch in hand, 11 zombies came to the box within 14 s.
+
 To move to a later build, run `cargo horizon-mod update --horizon <short sha>` in
 `mods/cursedwalking` and rebuild. The launcher keeps only the two newest builds.
 
