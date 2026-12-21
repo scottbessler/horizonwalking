@@ -4,8 +4,8 @@ A port of the gameplay of the **Cursed Walking** zombie-apocalypse modpack to
 [Horizon](https://playhorizon.dev), Minecraft Java 26.3 rewritten in Rust.
 
 Horizon can't run Forge or Fabric jars, so this is a rebuild, not a repack. Behaviour is written
-against Horizon's mod API (`mod_api`). Content is plain data and assets, and a pack definition can
-later pull in any Java mods whose content Horizon can carry over.
+against Horizon's mod API (`mod_api`). Content is plain data and assets, and the Horizon Walking pack
+(`packs/cursed-walking`) adds the original pack's world mods whose content Horizon carries over.
 
 ## Mods
 
@@ -194,10 +194,38 @@ The costs live in `RECIPES` and `AMMO` in `tools/gen_guns.py`, which writes them
 `src/gunsmith_recipes.rs` and removes the old crafting recipes. `tools/gen_gunsmith.py` draws
 the table and writes its block, loot and recipe.
 
+### Slice 12: the Horizon Walking pack
+
+[`packs/cursed-walking`](packs/cursed-walking) is a Modrinth pack, `horizon-walking.mrpack`, that
+Horizon's launcher imports and plays as its own profile. It holds the cursedwalking mod and the
+original Cursed Walking's world mods that Horizon carries over. Which ones come over was taken from
+the launcher's coverage report for the original pack: 15 of its 151 mods port as content, and most
+of those are rebuilt here or don't help.
+
+| Mod | What comes over |
+| --- | --- |
+| Terralith | Its fortified villages and desert outposts. Not its biomes: in 1.21 they're added by Lithostitched's code. |
+| YUNG's Better Dungeons | Its dungeons, with spawners and chests |
+| YUNG's Better Mineshafts | Its mineshaft variants |
+| Ecologics | Its blocks and items. Not its trees, which need tree code of their own. |
+
+YUNG's API and Lithostitched come along as dependencies, and Horizon covers what they provide.
+
+The pack uses the NeoForge 1.21.1 builds, not the original's Forge 1.20.1 builds. Data made for
+1.20 ports badly, and Terralith 1.20's data stops a world from loading at all. Decorative Blocks
+and Immersive Weathering have no 1.21.1 build, so they aren't in the pack. Tidal Towns 2.0 carries
+nothing over, and Cool Rain is client code, so they're left out too. Farmer's Delight ports only
+through the mod browser (its cooking pot needs machine support), and Create's machines don't work,
+so the pack leaves both out.
+
+`update_index.py` writes `modrinth.index.json` from Modrinth, with each mod's newest 1.21.1 build
+and its required dependencies. `build_pack.py` zips the pack with the built mod. The launcher
+doesn't unpack a pack's overrides, so `build_pack.py --install` imports and ports the pack, then
+puts the cursedwalking mod into the profile itself.
+
 ### Not yet (later slices)
 
-Create-style machines and trains, and a pack definition that pulls in
-carried-over content mods.
+Create-style machines and trains, which need machine support Horizon's mod API doesn't have yet.
 
 ## Status
 
@@ -319,6 +347,17 @@ Slice 11 was checked the same way:
 - `/recipe give` no longer knows the pistol's crafting recipe; it knows the table's.
 - An axe breaks the table and drops it, and the drop is picked up.
 
+Slice 12 was checked in the launcher and in game:
+
+- The launcher imported the pack and ported all 4 content mods (2 libraries not needed). Playing
+  the profile loaded the cursedwalking mod and the 4 mods' content, with no panics.
+- In a new world (seed 42), with the same mods loaded through `horizon-ctl`, `/locate` found a
+  Terralith fortified village, a desert outpost and YUNG's dungeons, as well as our cities and
+  labyrinths. YUNG's small dungeon 98 blocks from spawn was built: a spawner, a skull, chests and
+  mossy cobblestone at y 0–11.
+- The 1.20.1 builds first tried here crashed world creation on a Terralith item modifier, which is
+  why the pack uses 1.21.1.
+
 To move to a newer Horizon, run `cargo horizon-mod update --horizon <build>` and rebuild. Handle
 methods differ between builds.
 
@@ -339,6 +378,21 @@ cargo horizon-mod build --wasm  # -> target/horizon-mod/cursedwalking.hmod
 2. Copy `cursedwalking.hmod` into `horizon-mods/`.
 3. Add the line `mod.cursedwalking:true` to `horizon-mods.txt`.
 4. Start the instance and make a new world.
+
+### The whole pack
+
+Build the mod, then:
+
+```bash
+python3 packs/cursed-walking/build_pack.py --install
+```
+
+```bash
+/Applications/Horizon.app/Contents/MacOS/horizon-launcher modpack play horizon-walking
+```
+
+(On other systems, run `horizon-launcher` from wherever the launcher is installed.) The pack also
+shows up in the launcher's list of modpacks.
 
 Handy for testing: `/time set 252500` jumps to just before dusk on day 10, the first horde night.
 For a quick infection test, set `infection_chance = 1.0` and `infection_ticks_to_death = 1200` in
@@ -363,6 +417,8 @@ Put the `.hmod` in `/tmp/hzn/game/horizon-mods/`, and `mod.cursedwalking:true` i
 `/tmp/hzn/game/horizon-mods.txt`, before you launch.
 
 ## Layout
+
+- `packs/cursed-walking/` is the Horizon Walking pack: its Modrinth index and the scripts that refresh, build and install it.
 
 - `mods/cursedwalking/src/rules.rs` holds the gameplay rules as pure, unit-tested functions.
 - `mods/cursedwalking/src/config.rs` holds the server config and its reader.
