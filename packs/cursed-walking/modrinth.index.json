@@ -6,98 +6,83 @@
   "summary": "Cursed Walking, rebuilt for Horizon: the cursedwalking mod plus the original pack's world mods Horizon carries over.",
   "files": [
     {
-      "path": "mods/Terralith_1.21.1_v2.6.2_Neoforge.jar",
+      "path": "mods/Terralith_v2.6.5+26.3-neoforge.jar",
       "hashes": {
-        "sha1": "d4a9fe71b841f70edfb4b280f9bf5c58e4a28224",
-        "sha512": "35298f1682567f63dc16658b04cee5498b30819f1c05f9712b4480d7f5eb17059db3b13ab14f81a05fe257149d11ced2cce2030d3727c1747edd8657c53e2a85"
+        "sha1": "cbd676d08637c1d176f88f06ef3e14798746b410",
+        "sha512": "9d9276e01ffd97cd27830d12e23da1f6862365b1babf5c7a92ff2a264c9af69e9c83926c2dc211ecef2ef8d38804641ee5a14444b23be55163508313a8a3b71c"
       },
       "env": {
         "client": "required",
         "server": "required"
       },
       "downloads": [
-        "https://cdn.modrinth.com/data/8oi3bsk5/versions/IY93YaEe/Terralith_1.21.1_v2.6.2_Neoforge.jar"
+        "https://cdn.modrinth.com/data/8oi3bsk5/versions/GpiePbRq/Terralith_v2.6.5%2B26.3-neoforge.jar"
       ],
-      "fileSize": 2814865
+      "fileSize": 2954905
     },
     {
-      "path": "mods/Ecologics-NeoForge-1.21.1-2.3.12.jar",
+      "path": "mods/Ecologics-NeoFab-26.3-2.7.5.jar",
       "hashes": {
-        "sha1": "b3ad68555801eb7d488cd4f9fff904f8e12bdf4f",
-        "sha512": "b87db8313843a91e1efbbde680d33bc34f5a11fed785aec2a21519f8167ed5dc0ab43ff524cefc51bc33eb55de17384d036bb8368ddd0fad5664d591540be438"
+        "sha1": "fe9721ac7be090b4fef003fca34afa7d2c538a98",
+        "sha512": "5a7bd39945771e1fc0745e7ea5c583a476f4940fdc50926a5ff87490a0f7425927f98dd9c1220b0477551070a4f0462380194518cefab763f81426f456e2cc89"
       },
       "env": {
         "client": "required",
         "server": "required"
       },
       "downloads": [
-        "https://cdn.modrinth.com/data/NCKpPR0Z/versions/2aCTaWD7/Ecologics-NeoForge-1.21.1-2.3.12.jar"
+        "https://cdn.modrinth.com/data/NCKpPR0Z/versions/sZHbQbgI/Ecologics-NeoFab-26.3-2.7.5.jar"
       ],
-      "fileSize": 2186734
+      "fileSize": 2250010
     },
     {
-      "path": "mods/YungsBetterDungeons-1.21.1-NeoForge-5.1.4.jar",
+      "path": "mods/YungsBetterDungeons-26.1.2-NeoForge-6.1.1.jar",
       "hashes": {
-        "sha1": "73a660c13063450e555e5e2c015ae24d606b32b4",
-        "sha512": "40513bacd13fa9860abcab507b1fc09dc51649af4b615ce466e0ec361557f02d35e6e44bea1cc17cb4120805f862aad01394eb185f46611e7be63dfd97f272df"
+        "sha1": "afe40d572f542ce8250704c47734a44e38a378c4",
+        "sha512": "4e7a76ad46f8ca5421bb8bada399f95c04c333012d35b054ec8f0a06f30ece5e09ac51d76dbd294de17b5029fe3995a9d657e055c6c9d84761d488a077809b3f"
       },
       "env": {
         "client": "required",
         "server": "required"
       },
       "downloads": [
-        "https://cdn.modrinth.com/data/o1C1Dkj5/versions/D6aZn0Em/YungsBetterDungeons-1.21.1-NeoForge-5.1.4.jar"
+        "https://cdn.modrinth.com/data/o1C1Dkj5/versions/e1qEvr8D/YungsBetterDungeons-26.1.2-NeoForge-6.1.1.jar"
       ],
-      "fileSize": 782160
+      "fileSize": 782207
     },
     {
-      "path": "mods/YungsBetterMineshafts-1.21.1-NeoForge-5.1.1.jar",
+      "path": "mods/lithostitched-2.0.8-neoforge-26.3.jar",
       "hashes": {
-        "sha1": "6a14e1d8201f068ca87ef8333e471c5378955906",
-        "sha512": "8b01b386f53feeaa55f0c62697578b82e00501e45e428b2a68df6bda34efb6a4b3b4e3582abf13fe767ebcb61aef9368186f53c03999958bef38f31c41a7f8b2"
+        "sha1": "63f9eb5896f49fc67b5375867bb03055fa1de6bc",
+        "sha512": "87e1b7b26a31b0b1829cc00755b3edca6535510882284ff207e9d72e0e15d38c7e7a3a9516468a47f795971773ac12094ec121bdda49ba5e551f769564e17166"
       },
       "env": {
         "client": "required",
         "server": "required"
       },
       "downloads": [
-        "https://cdn.modrinth.com/data/HjmxVlSr/versions/Go3nbneL/YungsBetterMineshafts-1.21.1-NeoForge-5.1.1.jar"
+        "https://cdn.modrinth.com/data/XaDC71GB/versions/Cuk0SODU/lithostitched-2.0.8-neoforge-26.3.jar"
       ],
-      "fileSize": 493967
+      "fileSize": 1061719
     },
     {
-      "path": "mods/lithostitched-1.8.1-neoforge-21.1.jar",
+      "path": "mods/YungsApi-26.1.2-NeoForge-6.1.3.jar",
       "hashes": {
-        "sha1": "88cdded5b617e19b4d2676948b5550699de23578",
-        "sha512": "6c02b8b269269d5aa84cb03bf824a1b5d52838e806c2fec8727eb4049925592dac9bb65c996858751fbb722f22ac59c4be09860e1f01e8f7b97c95be3faf7a57"
+        "sha1": "cdbb07baa0e99178d95a85e23ad1d443c2230808",
+        "sha512": "ed1a6f619667dd542db3d340c2a98b82cf69fc7e6f9b5d71f10e3469a683815ca997bd1f43c31f8d1d0cb5c223c5ec94a51b78c8f79dd6b6afc44d1ae9247ce3"
       },
       "env": {
         "client": "required",
         "server": "required"
       },
       "downloads": [
-        "https://cdn.modrinth.com/data/XaDC71GB/versions/cZu4cHY3/lithostitched-1.8.1-neoforge-21.1.jar"
+        "https://cdn.modrinth.com/data/Ua7DFN59/versions/jPWeixDa/YungsApi-26.1.2-NeoForge-6.1.3.jar"
       ],
-      "fileSize": 1023751
-    },
-    {
-      "path": "mods/YungsApi-1.21.1-NeoForge-5.1.9.jar",
-      "hashes": {
-        "sha1": "2c4b740c8ad27bbcb2a21b85b64f011b809aed91",
-        "sha512": "7e3cf0b429e8a1c51dca094c2d8eabf12245bb42cbcd8b6e3e54959f931bef93201b81a08d200b417059aaa438e8eb445c3978a09568597bfb588199b7775967"
-      },
-      "env": {
-        "client": "required",
-        "server": "required"
-      },
-      "downloads": [
-        "https://cdn.modrinth.com/data/Ua7DFN59/versions/2prKITKh/YungsApi-1.21.1-NeoForge-5.1.9.jar"
-      ],
-      "fileSize": 413763
+      "fileSize": 439024
     }
   ],
   "dependencies": {
-    "minecraft": "1.21.1",
-    "neoforge": "21.1.219"
+    "minecraft": "26.3",
+    "neoforge": "26.3.0.119"
   }
 }

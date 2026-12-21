@@ -202,26 +202,32 @@ original Cursed Walking's world mods that Horizon carries over. Which ones come 
 the launcher's coverage report for the original pack: 15 of its 151 mods port as content, and most
 of those are rebuilt here or don't help.
 
-| Mod | What comes over |
-| --- | --- |
-| Terralith | Its fortified villages and desert outposts. Not its biomes: in 1.21 they're added by Lithostitched's code. |
-| YUNG's Better Dungeons | Its dungeons, with spawners and chests |
-| YUNG's Better Mineshafts | Its mineshaft variants |
-| Ecologics | Its blocks and items. Not its trees, which need tree code of their own. |
+| Mod | Build | What comes over |
+| --- | --- | --- |
+| Terralith | 26.3 | Its fortified villages and desert outposts. Not its terrain or biomes: they override the vanilla overworld, which the port leaves out. |
+| YUNG's Better Dungeons | 26.1 | Its dungeons, with spawners and chests |
+| Ecologics | 26.3 | Its blocks, items and recipes (coconut and azalea wood and more). Not its trees, which need tree code of their own. |
 
 YUNG's API and Lithostitched come along as dependencies, and Horizon covers what they provide.
 
-The pack uses the NeoForge 1.21.1 builds, not the original's Forge 1.20.1 builds. Data made for
-1.20 ports badly, and Terralith 1.20's data stops a world from loading at all. Decorative Blocks
-and Immersive Weathering have no 1.21.1 build, so they aren't in the pack. Tidal Towns 2.0 carries
-nothing over, and Cool Rain is client code, so they're left out too. Farmer's Delight ports only
-through the mod browser (its cooking pot needs machine support), and Create's machines don't work,
-so the pack leaves both out.
+The pack uses each mod's NeoForge build for the newest Minecraft up to 26.3, Horizon's own
+version, not the original's Forge 1.20.1 builds. Data made for 1.20 ports badly: Terralith 1.20's
+data stops a world from loading at all, and Ecologics 1.20's recipes don't load.
 
-`update_index.py` writes `modrinth.index.json` from Modrinth, with each mod's newest 1.21.1 build
-and its required dependencies. `build_pack.py` zips the pack with the built mod. The launcher
-doesn't unpack a pack's overrides, so `build_pack.py --install` imports and ports the pack, then
-puts the cursedwalking mod into the profile itself.
+Left out:
+
+- YUNG's Better Mineshafts: its mineshafts are built in code.
+- Decorative Blocks and Immersive Weathering: no build Horizon can port.
+- Tidal Towns: nothing carries over.
+- Project: Vibrant Journeys: the pack importer wants a deep port.
+- Cool Rain: client code.
+- Farmer's Delight: ports only through the mod browser, because its cooking pot needs machine support.
+- Create: its machines don't work in Horizon.
+
+`update_index.py` writes `modrinth.index.json` from Modrinth, with each mod's build and its
+required dependencies. `build_pack.py` zips the pack with the built mod. The launcher doesn't
+unpack a pack's overrides, so `build_pack.py --install` imports and ports the pack, then puts the
+cursedwalking mod into the profile itself.
 
 ### Not yet (later slices)
 
@@ -349,14 +355,14 @@ Slice 11 was checked the same way:
 
 Slice 12 was checked in the launcher and in game:
 
-- The launcher imported the pack and ported all 4 content mods (2 libraries not needed). Playing
-  the profile loaded the cursedwalking mod and the 4 mods' content, with no panics.
+- The launcher imported the pack and ported its 3 content mods (2 libraries not needed). Playing
+  the profile with the pinned Horizon loaded the cursedwalking mod and the mods' content, with no
+  panics.
 - In a new world (seed 42), with the same mods loaded through `horizon-ctl`, `/locate` found a
-  Terralith fortified village, a desert outpost and YUNG's dungeons, as well as our cities and
-  labyrinths. YUNG's small dungeon 98 blocks from spawn was built: a spawner, a skull, chests and
-  mossy cobblestone at y 0–11.
-- The 1.20.1 builds first tried here crashed world creation on a Terralith item modifier, which is
-  why the pack uses 1.21.1.
+  Terralith fortified village and YUNG's dungeons, as well as our cities and labyrinths. YUNG's
+  small dungeon 99 blocks from spawn was built: a spawner, a skull, chests and mossy cobblestone at
+  y 0–11. Ecologics blocks placed, its items and recipes loaded, and no recipe failed to load.
+- The 1.20.1 builds first tried here crashed world creation on a Terralith item modifier.
 
 To move to a newer Horizon, run `cargo horizon-mod update --horizon <build>` and rebuild. Handle
 methods differ between builds.
