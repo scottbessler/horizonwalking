@@ -29,6 +29,8 @@ mod gunplay;
 mod guns;
 mod rules;
 mod city;
+mod gunsmith;
+mod gunsmith_recipes;
 mod labyrinth;
 mod survival;
 mod void;
@@ -47,6 +49,7 @@ use mod_api::{
     ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, EntityJoinLevelEvent, EntityRef,
     EquipmentSlot, Holder, HostSide, Hooks, Identifier, ItemStack, LevelLoadEvent, LevelRef,
     LevelTickPostEvent, LivingDamagePostEvent, LivingDeathEvent, LivingEntityUseItemFinishEvent, LivingEntityUseItemStartEvent, FoodLevelChangedEvent, PlayerLoggedInEvent, ChunkLoadEvent,
+    RightClickBlockEvent, MenuClickedEvent, MenuClosedEvent, InteractionResult,
     MobSpawnPlacementCheckEvent, ModifierLifetime, PlayerRef, PlayerRespawnedEvent,
     RegisterConfigsEvent, ServerHost, Host, LevelRandomHost, LivingRef, GameMode, Hand, LightLayer, Heightmap, SpawnCheck, SpawnReason, Tag, Text, Flow,
 };
@@ -133,6 +136,8 @@ struct State {
     eating: HashMap<u128, String>,
     /// Server ticks since the mod loaded, for work done every few ticks.
     ticks: u64,
+    /// The gunsmith table menu each player has open, by window id.
+    gunsmith: HashMap<u128, i32>,
     /// New Void chunks still to get their ores.
     void_chunks: Vec<[i32; 2]>,
     /// Players who reached a level before its ground loaded, waiting to be put on it.
@@ -541,6 +546,44 @@ impl Hooks for Mod {
         if state.cfg.noise_enabled && state.cfg.noise_explosion > 0.0 {
             let radius = state.cfg.noise_explosion;
             state.noises.push((event.dimension.to_owned(), event.center, radius));
+        }
+    }
+
+    // ------------------------------------------------------------ gunsmith table
+
+    /// Using a gunsmith table opens its menu.
+    fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
+        let HostSide::Server(host) = host else { return Flow::Continue };
+        let click = event.click;
+        if click.hand != mod_api::Hand::Main {
+            return Flow::Continue;
+        }
+        let Some(player) = host.player(click.player) else { return Flow::Continue };
+        let Some(level) = player.entity().level(&*host) else { return Flow::Continue };
+        let table = host.block_key(gunsmith::TABLE);
+        if table.is_none() || level.block_state(&*host, click.pos).map(|s| s.block()) != table {
+            return Flow::Continue;
+        }
+        if let Some(window) = gunsmith::open(host, player) {
+            STATE.lock().unwrap().gunsmith.insert(click.player, window);
+        }
+        *event.cancellation_result = InteractionResult::Success;
+        Flow::Cancel
+    }
+
+    fn menu_clicked(&self, host: &mut dyn ServerHost, event: &mut MenuClickedEvent) {
+        if STATE.lock().unwrap().gunsmith.get(&event.uuid) != Some(&event.window) {
+            return;
+        }
+        if let Some(player) = host.player(event.uuid) {
+            gunsmith::click(host, player, event.window, event.slot);
+        }
+    }
+
+    fn menu_closed(&self, _host: &mut dyn ServerHost, event: &mut MenuClosedEvent) {
+        let mut state = STATE.lock().unwrap();
+        if state.gunsmith.get(&event.uuid) == Some(&event.window) {
+            state.gunsmith.remove(&event.uuid);
         }
     }
 

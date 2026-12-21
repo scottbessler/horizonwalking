@@ -179,9 +179,24 @@ The sounds are synthesized, not recorded, by `mods/cursedwalking/tools/gen_sound
 needs `pip install numpy soundfile` (soundfile encodes Ogg Vorbis), so the build doesn't run
 it: rerun it after changing a sound and commit the `.ogg` files.
 
+### Slice 11: the gunsmith table
+
+Guns, attachments and ammo are now made at a **Gunsmith Table**, not the crafting table, as
+with TaCZ's gun smith table. You make the table from three iron ingots over planks around a
+crafting table, and an axe mines it.
+
+Using the table opens a menu with every gun on the top rows, the attachments in the middle and
+the ammo at the bottom. Each entry lists what it takes: green for what you carry, red for what
+you lack. Clicking an entry takes the materials from your inventory and gives you the item. The
+costs are the old crafting recipes' materials, with planks and wool matched by any kind.
+
+The costs live in `RECIPES` and `AMMO` in `tools/gen_guns.py`, which writes them to
+`src/gunsmith_recipes.rs` and removes the old crafting recipes. `tools/gen_gunsmith.py` draws
+the table and writes its block, loot and recipe.
+
 ### Not yet (later slices)
 
-A gunsmith table, Create-style machines and trains, and a pack definition that pulls in
+Create-style machines and trains, and a pack definition that pulls in
 carried-over content mods.
 
 ## Status
@@ -294,6 +309,16 @@ Slice 10 was checked the same way:
   shotgun, made the client decode 11 of the new files, with no missing-sound or decode errors
   in the log.
 
+Slice 11 was checked the same way:
+
+- Using a placed table opened its menu: 13 guns, 5 attachments and 7 ammo, each listing its
+  cost in green or red.
+- With 3 iron, a tripwire hook and a plank, clicking the G17 took exactly those and gave the
+  pistol. A second click, with nothing left, gave a dry click and "Missing materials". With
+  gunpowder and copper, the 9mm entry gave 8 rounds.
+- `/recipe give` no longer knows the pistol's crafting recipe; it knows the table's.
+- An axe breaks the table and drops it, and the drop is picked up.
+
 To move to a newer Horizon, run `cargo horizon-mod update --horizon <build>` and rebuild. Handle
 methods differ between builds.
 
@@ -350,6 +375,8 @@ Put the `.hmod` in `/tmp/hzn/game/horizon-mods/`, and `mod.cursedwalking:true` i
 - `mods/cursedwalking/src/labyrinth.rs` holds the labyrinth structure type: the maze, its chests, spawners and shaft.
 - `mods/cursedwalking/src/void.rs` holds the Void: its settings, entrance, travel and ore placement.
 - `mods/cursedwalking/tools/gen_void.py` draws the Void's ores and Bismuth armour and writes their blocks, items, loot and recipes.
+- `mods/cursedwalking/src/gunsmith.rs` is the gunsmith table's menu and crafting; `src/gunsmith_recipes.rs` is generated.
+- `mods/cursedwalking/tools/gen_gunsmith.py` draws the gunsmith table and writes its block data.
 - `mods/cursedwalking/tools/gen_sounds.py` synthesizes the gun sounds and writes `sounds.json` and subtitles.
 - `mods/cursedwalking/tools/gen_guns.py` draws the gun art and writes the gun items, models and recipes.
 - `mods/cursedwalking/data`, `assets` hold the items, recipes, models, textures and names.

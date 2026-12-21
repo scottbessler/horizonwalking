@@ -1,0 +1,6 @@
+{
+  "template": "minecraft:fletching_table",
+  "properties": {
+    "hardness": 2.5
+  }
+}

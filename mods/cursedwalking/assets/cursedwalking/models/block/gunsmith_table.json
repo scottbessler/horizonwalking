@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "cursedwalking:block/gunsmith_table_top",
+    "side": "cursedwalking:block/gunsmith_table_side",
+    "bottom": "cursedwalking:block/gunsmith_table_bottom"
+  }
+}

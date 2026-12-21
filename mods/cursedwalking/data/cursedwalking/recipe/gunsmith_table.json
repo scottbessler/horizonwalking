@@ -1,18 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
-  "category": "equipment",
+  "category": "misc",
   "pattern": [
-    "IIG",
-    " TP"
+    "III",
+    "PCP",
+    "P P"
   ],
   "key": {
-    "G": "minecraft:gunpowder",
     "I": "minecraft:iron_ingot",
     "P": "#minecraft:planks",
-    "T": "minecraft:tripwire_hook"
+    "C": "minecraft:crafting_table"
   },
   "result": {
-    "id": "cursedwalking:m1911",
+    "id": "cursedwalking:gunsmith_table",
     "count": 1
   }
 }

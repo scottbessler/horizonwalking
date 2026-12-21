@@ -64,5 +64,11 @@
   "subtitles.cursedwalking.gun.mag_out": "Magazine comes out",
   "subtitles.cursedwalking.gun.mag_in": "Magazine goes in",
   "subtitles.cursedwalking.gun.shell_in": "Shell loaded",
-  "subtitles.cursedwalking.gun.cycle": "Gun action cycles"
+  "subtitles.cursedwalking.gun.cycle": "Gun action cycles",
+  "block.cursedwalking.gunsmith_table": "Gunsmith Table",
+  "container.cursedwalking.gunsmith": "Gunsmith Table",
+  "cursedwalking.gunsmith.cost": "Needs:",
+  "cursedwalking.gunsmith.click": "Click to make",
+  "cursedwalking.gunsmith.missing": "Missing materials",
+  "cursedwalking.gunsmith.made": "Made %s"
 }
