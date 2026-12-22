@@ -448,12 +448,57 @@ cargo test                      # the rules and the config reader
 cargo horizon-mod build --wasm  # -> target/horizon-mod/cursedwalking.hmod
 ```
 
+## Releasing
+
+The launcher's GitHub importer takes only native mods, so a release holds a native build of the
+same source, not the WebAssembly one:
+
+```bash
+python3 mods/cursedwalking/tools/build_release.py
+```
+
+1. Raise `version` in `mods/cursedwalking/horizon-mod.toml`, run the script and push.
+2. Make a GitHub release tagged `v<version>` with `target/release/cursedwalking.hmod` attached. The
+   importer uses the latest release.
+
+After `cargo horizon-mod update` moves the mod to another Horizon build, check `GAME` and `MIXINS`
+in the script against a fresh `cargo horizon-mod new probe --template native`. If `GAME` isn't that
+build's Minecraft version, the launcher leaves the mod out of the game and only says so in its
+build output.
+
 ## Play
 
-1. In the Horizon launcher, open your instance's folder: **Open folder** in its ⋮ menu.
+### From GitHub
+
+In the Horizon launcher, on the **Mods** page, choose **Add from GitHub** and paste this repo's
+link:
+
+```text
+https://github.com/scottbessler/horizonwalking
+```
+
+Accept the warning about native mods, choose **Build**, then start the instance and make a new
+world. Or on the command line:
+
+```sh
+horizon-launcher mods add-github https://github.com/scottbessler/horizonwalking --trust-native-code
+horizon-launcher native-build
+```
+
+The launcher compiles the mod on your computer, for the instance you have selected. Native mods
+run with full access to your computer, and the Horizon registry hasn't reviewed this one. The
+instance needs the Horizon build named in `mods/cursedwalking/Cargo.toml`, or a newer one the mod
+still fits. `horizon-launcher mods update-github` fetches later releases. This installs the mod
+alone, not the pack's extra world mods.
+
+### From a file
+
+1. Build the mod (above). In the Horizon launcher, open your instance's folder: **Open folder** in its ⋮ menu.
 2. Copy `cursedwalking.hmod` into `horizon-mods/`.
 3. Add the line `mod.cursedwalking:true` to `horizon-mods.txt`.
 4. Start the instance and make a new world.
+
+Use one way or the other in an instance, not both.
 
 ### The whole pack
 
@@ -513,4 +558,5 @@ Put the `.hmod` in `/tmp/hzn/game/horizon-mods/`, and `mod.cursedwalking:true` i
   `tools/gen_backpack.py` draws them and writes their items and recipes.
 - `mods/cursedwalking/tools/gen_sounds.py` synthesizes the gun sounds and writes `sounds.json` and subtitles.
 - `mods/cursedwalking/tools/gen_guns.py` draws the gun art and writes the gun items, models and recipes.
+- `mods/cursedwalking/tools/build_release.py` builds the native `.hmod` for GitHub releases.
 - `mods/cursedwalking/data`, `assets` hold the items, recipes, models, textures and names.
