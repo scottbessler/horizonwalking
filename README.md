@@ -482,7 +482,7 @@ world. Or on the command line:
 
 ```sh
 horizon-launcher mods add-github https://github.com/scottbessler/horizonwalking --trust-native-code
-horizon-launcher native-build
+horizon-launcher native-build --trust-native-code
 ```
 
 The launcher compiles the mod on your computer, for the instance you have selected. Native mods
