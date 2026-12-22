@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "ILI",
+    "LCL",
+    "IWI"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "L": "minecraft:leather",
+    "C": "minecraft:chest",
+    "W": "#minecraft:wool"
+  },
+  "result": {
+    "id": "cursedwalking:military_backpack",
+    "count": 1
+  }
+}

@@ -28,6 +28,7 @@ mod gunclient;
 mod gunplay;
 mod guns;
 mod rules;
+mod backpack;
 mod city;
 mod gunsmith;
 mod gunsmith_recipes;
@@ -49,7 +50,7 @@ use mod_api::{
     ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, EntityJoinLevelEvent, EntityRef,
     EquipmentSlot, Holder, HostSide, Hooks, Identifier, ItemStack, LevelLoadEvent, LevelRef,
     LevelTickPostEvent, LivingDamagePostEvent, LivingDeathEvent, LivingEntityUseItemFinishEvent, LivingEntityUseItemStartEvent, FoodLevelChangedEvent, PlayerLoggedInEvent, ChunkLoadEvent,
-    RightClickBlockEvent, MenuClickedEvent, MenuClosedEvent, InteractionResult,
+    RightClickBlockEvent, RightClickItemEvent, MenuClickedEvent, MenuClosedEvent, InteractionResult,
     MobSpawnPlacementCheckEvent, ModifierLifetime, PlayerRef, PlayerRespawnedEvent,
     RegisterConfigsEvent, ServerHost, Host, LevelRandomHost, LivingRef, GameMode, Hand, LightLayer, Heightmap, SpawnCheck, SpawnReason, Tag, Text, Flow,
 };
@@ -138,6 +139,8 @@ struct State {
     ticks: u64,
     /// The gunsmith table menu each player has open, by window id.
     gunsmith: HashMap<u128, i32>,
+    /// The backpack each player has open.
+    backpacks: HashMap<u128, backpack::Open>,
     /// New Void chunks still to get their ores.
     void_chunks: Vec<[i32; 2]>,
     /// Players who reached a level before its ground loaded, waiting to be put on it.
@@ -571,12 +574,31 @@ impl Hooks for Mod {
         Flow::Cancel
     }
 
-    fn menu_clicked(&self, host: &mut dyn ServerHost, event: &mut MenuClickedEvent) {
-        if STATE.lock().unwrap().gunsmith.get(&event.uuid) != Some(&event.window) {
-            return;
+    /// Using a backpack in the main hand opens it.
+    fn right_click_item(&self, host: HostSide, event: &mut RightClickItemEvent<'_>) -> Flow {
+        let HostSide::Server(host) = host else { return Flow::Continue };
+        let click = event.click;
+        if click.hand != mod_api::Hand::Main || backpack::rows_of(&click.stack.item().id(&*host)).is_none() {
+            return Flow::Continue;
         }
-        if let Some(player) = host.player(event.uuid) {
+        let Some(player) = host.player(click.player) else { return Flow::Continue };
+        if let Some(open) = backpack::open(host, player) {
+            STATE.lock().unwrap().backpacks.insert(click.player, open);
+        }
+        *event.cancellation_result = InteractionResult::Success;
+        Flow::Cancel
+    }
+
+    fn menu_clicked(&self, host: &mut dyn ServerHost, event: &mut MenuClickedEvent) {
+        let (table, pack) = {
+            let state = STATE.lock().unwrap();
+            (state.gunsmith.get(&event.uuid) == Some(&event.window), state.backpacks.get(&event.uuid).copied())
+        };
+        let Some(player) = host.player(event.uuid) else { return };
+        if table {
             gunsmith::click(host, player, event.window, event.slot);
+        } else if let Some(open) = pack.filter(|o| o.window == event.window) {
+            backpack::click(host, player, open, event.slot, event.button, event.mode);
         }
     }
 
@@ -584,6 +606,9 @@ impl Hooks for Mod {
         let mut state = STATE.lock().unwrap();
         if state.gunsmith.get(&event.uuid) == Some(&event.window) {
             state.gunsmith.remove(&event.uuid);
+        }
+        if state.backpacks.get(&event.uuid).is_some_and(|o| o.window == event.window) {
+            state.backpacks.remove(&event.uuid);
         }
     }
 

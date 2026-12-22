@@ -11,7 +11,7 @@ against Horizon's mod API (`mod_api`). Content is plain data and assets, and the
 
 | Mod | Kind | What it does |
 | --- | --- | --- |
-| [`mods/cursedwalking`](mods/cursedwalking) | WebAssembly + content | The core loop, noise, special zombies, medical supplies, guns, melee weapons and food variety (slices 1 to 5, below) |
+| [`mods/cursedwalking`](mods/cursedwalking) | WebAssembly + content | The core loop, noise, special zombies, medical supplies, guns, melee weapons, food variety, the Void, cities, labyrinths, the gunsmith table and backpacks (slices 1 to 13, below) |
 
 ### Slice 1: core gameplay
 
@@ -229,6 +229,25 @@ required dependencies. `build_pack.py` zips the pack with the built mod. The lau
 unpack a pack's overrides, so `build_pack.py --install` imports and ports the pack, then puts the
 cursedwalking mod into the profile itself.
 
+### Slice 13: backpacks
+
+Backpacks, after the pack's Sophisticated Backpacks:
+
+| Backpack | Slots | Recipe |
+| --- | --- | --- |
+| **Backpack** | 27 | leather around string and a chest |
+| **Military Backpack** | 54 | iron, leather and wool around a chest |
+
+Hold one and use it to open it. Items move as in a chest: click, right-click for half,
+shift-click across, number keys, Q and double-click. What a backpack holds is saved on the item,
+so it keeps its contents when dropped, stored or handed to someone. Its tooltip shows how full it
+is. The open backpack can't be moved while it's open, and a backpack won't go inside another.
+
+Horizon's chest menus for mods move nothing when clicked, so `src/backpack.rs` moves the items
+itself, the way vanilla's chest menu does. Number keys can't reach the off hand, and drag-placing
+across several slots is ignored (the menu is redrawn as it was). `tools/gen_backpack.py` draws
+the icons and writes the items and recipes.
+
 ### Not yet (later slices)
 
 Create-style machines and trains, which need machine support Horizon's mod API doesn't have yet.
@@ -387,6 +406,19 @@ Slice 12 was checked in the launcher and in game:
   y 0–11. Ecologics blocks placed, its items and recipes loaded, and no recipe failed to load.
 - The 1.20.1 builds first tried here crashed world creation on a Terralith item modifier.
 
+Slice 13 was checked in game on c666da0:
+
+- Using a backpack opened a 3-row menu titled Backpack, and the military backpack a 6-row one.
+- Clicking dirt into it and shift-clicking cobblestone in worked. Shift-clicking the military
+  backpack in was refused with "A backpack won't go in a backpack", and clicking the open
+  backpack's own slot moved nothing.
+- Closed, the backpack held both stacks in its data, with "Holds 2 of 27 slots" in its tooltip.
+  Dropped with Q and picked up again, it still held them, and reopening showed them.
+- Right-click took half the dirt, a click put it down, and shift-clicks moved stacks back to the
+  hotbar. Closing the menu with a stack on the cursor put the stack back in the inventory. Every
+  item was still there after each step.
+- The recipes loaded without errors.
+
 To move to a newer Horizon, run `cargo horizon-mod update --horizon <build>` and rebuild. Handle
 methods differ between builds.
 
@@ -462,6 +494,8 @@ Put the `.hmod` in `/tmp/hzn/game/horizon-mods/`, and `mod.cursedwalking:true` i
 - `mods/cursedwalking/tools/gen_void.py` draws the Void's ores and Bismuth armour and writes their blocks, items, loot and recipes.
 - `mods/cursedwalking/src/gunsmith.rs` is the gunsmith table's menu and crafting; `src/gunsmith_recipes.rs` is generated.
 - `mods/cursedwalking/tools/gen_gunsmith.py` draws the gunsmith table and writes its block data.
+- `mods/cursedwalking/src/backpack.rs` is the backpacks: their menu, its clicks and saving.
+  `tools/gen_backpack.py` draws them and writes their items and recipes.
 - `mods/cursedwalking/tools/gen_sounds.py` synthesizes the gun sounds and writes `sounds.json` and subtitles.
 - `mods/cursedwalking/tools/gen_guns.py` draws the gun art and writes the gun items, models and recipes.
 - `mods/cursedwalking/data`, `assets` hold the items, recipes, models, textures and names.

@@ -70,5 +70,10 @@
   "cursedwalking.gunsmith.cost": "Needs:",
   "cursedwalking.gunsmith.click": "Click to make",
   "cursedwalking.gunsmith.missing": "Missing materials",
-  "cursedwalking.gunsmith.made": "Made %s"
+  "cursedwalking.gunsmith.made": "Made %s",
+  "item.cursedwalking.backpack": "Backpack",
+  "item.cursedwalking.military_backpack": "Military Backpack",
+  "cursedwalking.backpack.holds": "Holds %s of %s slots",
+  "cursedwalking.backpack.empty": "Empty. Use to open",
+  "cursedwalking.backpack.no_nesting": "A backpack won't go in a backpack"
 }
