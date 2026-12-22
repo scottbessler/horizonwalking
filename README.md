@@ -133,15 +133,19 @@ The art is drawn by `mods/cursedwalking/tools/gen_void.py`.
 
 | Cursed Walking feature | Here |
 | --- | --- |
-| Ruined cities (Lost Cities in the pack) | A `cursedwalking:ruined_city` structure in plains, meadows, forests, taiga, savanna, desert and snowy plains: a grid of 7 by 7 lots, 112 blocks across, on flattened ground. About one per 450 blocks where the land is flat and dry. `/locate structure cursedwalking:ruined_city` finds one. |
+| Ruined cities (Lost Cities in the pack) | A `cursedwalking:ruined_city` structure in any land biome: a rough disc of 16-block lots, 190 to 270 blocks across, in terraces that follow the land. Water and steep ground are left out. The game tries one in every 28 by 28 chunks (448 blocks). `/locate structure cursedwalking:ruined_city` finds one. |
 | Streets | Cracked asphalt roads around every lot, with sidewalks. |
 | Ruined buildings | Towers of up to 11 floors in the middle, houses at the edges, in five materials (stone brick, brick, concrete, white concrete, deepslate). Upper storeys crumble, many tops have collapsed, most windows are broken. Ladders run up through the floors. Some lots are rubble heaps or overgrown. |
 | Loot | Chests on the floors with village, dungeon and mineshaft loot, thinned as in slice 7, plus the mod's medical supplies, ammo and guns. |
-| Zombies | A few per building on the lower floors, kept from despawning, with variants and day scaling like any other. |
+| Zombies | One in most buildings and two in the towers, on the lower floors, kept from despawning, with variants and day scaling like any other. |
 
 The city type is Rust (`mods/cursedwalking/src/city.rs`): this Horizon build lets a wasm mod
 register a structure type and load structures and structure sets from its data pack, though
 not noise settings. Spacing and biomes are in `data/cursedwalking/worldgen/`.
+
+Size and spacing follow the pack's Lost Cities profile (`custom2`): a city in about 1 of 2000
+chunks, 100 to 180 blocks in radius. A structure can reach only 8 chunks, so ours stop at a
+radius of 136, and they are spaced a little closer because there are no highways leading to them.
 
 ### Slice 9: underground labyrinths
 
@@ -250,7 +254,9 @@ the icons and writes the items and recipes.
 
 ### Not yet (later slices)
 
-Create-style machines and trains, which need machine support Horizon's mod API doesn't have yet.
+- The highways between the pack's cities, and what it scatters outside them: power lines, wind
+  turbines, radio towers, cabins, supply houses and bunkers.
+- Create-style machines and trains, which need machine support Horizon's mod API doesn't have yet.
 
 ## Status
 
@@ -418,6 +424,15 @@ Slice 13 was checked in game on c666da0:
   hotbar. Closing the menu with a stack on the cursor put the stack back in the inventory. Every
   item was still there after each step.
 - The recipes loaded without errors.
+
+Cities were then made bigger and closer (they had been 112 blocks across and up to 2600 blocks
+apart), and checked in new worlds:
+
+- In three worlds the city `/locate` found from spawn was 343, 375 and 400 blocks away. From 18
+  points 4000 blocks out, it was 349 to 1353 blocks away, with a median near 590.
+- Screenshots showed a city on both banks of a river and one on jungle hills. The first had 73
+  zombies within 200 blocks. The middle 96 by 96 blocks of the second held 51 chests, and the
+  game kept 20 ticks a second.
 
 To move to a newer Horizon, run `cargo horizon-mod update --horizon <build>` and rebuild. Handle
 methods differ between builds.

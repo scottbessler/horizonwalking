@@ -2,9 +2,14 @@
 //!
 //! A city is a structure (`data/cursedwalking/worldgen/structure/ruined_city.json`) of the type
 //! this file registers, so the game places it during world generation with its own spacing and
-//! biome checks and flattens the ground under it. A city is a grid of 16-block lots, one per
+//! biome checks and shapes the ground under it. A city is a rough disc of 16-block lots, one per
 //! chunk, around its start: every lot has a cracked road on its west and north edges, and most
-//! hold a ruined building, the tallest near the centre. Upper floors crumble, corners have
+//! hold a ruined building, the tallest near the centre. Lots follow the land in terraces, one
+//! block up or down from lot to lot, and leave out water and steep ground.
+//!
+//! Size and spacing follow the pack's Lost Cities profile (`custom2`): a city in about one chunk
+//! of 2000, 100 to 180 blocks in radius. A structure reaches 8 chunks at most, so ours stop at
+//! 136. Upper floors crumble, corners have
 //! collapsed, windows are mostly broken. Buildings hide loot chests and zombies.
 
 use std::sync::Arc;
@@ -14,8 +19,15 @@ use mod_api::{
     PieceBeardifier, PieceContext, Registrar, StructureError, StructurePiece, StructureType, Tag, TerrainAdjustment,
 };
 
-/// Lots from the centre to the edge: the city is (2R+1)^2 lots.
-const R: i32 = 3;
+/// Lots from the centre to the edge at most: the game looks no further than 8 chunks for the
+/// start of a structure, so nothing past that would be built.
+const R: i32 = 8;
+/// Lots across the square a city's disc sits in.
+const W: usize = (2 * R + 1) as usize;
+/// How far the land at a lot may be from the lot's terrace.
+const MAX_CUT: i32 = 10;
+/// How far down a lot's footing goes to meet the ground, and how far up the land over it is cut.
+const MAX_FILL: i32 = 32;
 /// Building footprint inside a lot, local coordinates (inclusive).
 const B0: i32 = 6;
 const B1: i32 = 14;
@@ -170,22 +182,78 @@ impl Lot {
     }
 }
 
-/// Lays out the city around chunk (cx, cz) at ground level `base`: one lot a chunk.
-pub fn layout(world_seed: i64, cx: i32, cz: i32, base: i32) -> Vec<Lot> {
+/// The ground at each lot of the square, row by row (dx, then dz): the surface height, or `None`
+/// for water.
+pub type Land = Vec<Option<i32>>;
+
+fn index(dx: i32, dz: i32) -> usize {
+    (dx + R) as usize * W + (dz + R) as usize
+}
+
+/// A terrace for every lot: near the land, and never more than a block from its neighbours', so
+/// every street can be walked. The mean of the highest and the lowest such surfaces.
+pub fn terraces(land: &Land, sea: i32) -> Vec<i32> {
+    // The median of the lots around each, so one peak or pit doesn't tilt the whole city.
+    let mut smooth = vec![0; W * W];
+    for dx in -R..=R {
+        for dz in -R..=R {
+            let mut near = Vec::with_capacity(25);
+            for ex in (dx - 2).max(-R)..=(dx + 2).min(R) {
+                for ez in (dz - 2).max(-R)..=(dz + 2).min(R) {
+                    near.push(land[index(ex, ez)].unwrap_or(sea + 2));
+                }
+            }
+            near.sort_unstable();
+            smooth[index(dx, dz)] = near[near.len() / 2];
+        }
+    }
+    let height = |dx: i32, dz: i32| smooth[index(dx, dz)];
+    let mut out = vec![0; W * W];
+    for dx in -R..=R {
+        for dz in -R..=R {
+            let (mut low, mut high) = (i32::MAX, i32::MIN);
+            for ex in -R..=R {
+                for ez in -R..=R {
+                    let d = (dx - ex).abs().max((dz - ez).abs());
+                    low = low.min(height(ex, ez) + d);
+                    high = high.max(height(ex, ez) - d);
+                }
+            }
+            out[index(dx, dz)] = (low + high).div_euclid(2).max(sea + 2);
+        }
+    }
+    out
+}
+
+/// Lays out the city around chunk (cx, cz) on `land`: one lot a chunk, or `None` where too little
+/// of the land can be built on.
+pub fn layout(world_seed: i64, cx: i32, cz: i32, land: &Land, sea: i32) -> Option<Vec<Lot>> {
     let city = mix(world_seed as u64 ^ mix(((cx as i64) << 32 ^ cz as i64 & 0xFFFF_FFFF) as u64));
-    let mut lots = Vec::new();
+    let bases = terraces(land, sea);
+    let radius = 6.0 + roll(city, 900, 0, 0) * 2.5;
+    let (mut lots, mut wanted) = (Vec::new(), 0);
     for dx in -R..=R {
         for dz in -R..=R {
             let seed = hash(city, dx, 0, dz);
             let r = |salt: i32| roll(seed, salt, 0, 0);
-            let ring = dx.abs().max(dz.abs());
+            let distance = ((dx * dx + dz * dz) as f64).sqrt();
+            // A ragged edge.
+            if distance > radius || (distance > radius - 1.0 && r(6) < 0.35) {
+                continue;
+            }
+            wanted += 1;
+            let base = bases[index(dx, dz)];
+            if land[index(dx, dz)].is_none_or(|h| (h - base).abs() > MAX_CUT) {
+                continue;
+            }
             let kind = match r(1) {
                 v if v < 0.72 => LotKind::Building,
                 v if v < 0.86 => LotKind::Rubble,
                 _ => LotKind::Overgrown,
             };
             // Towers in the middle, houses at the edge.
-            let floors = (1 + (R + 1 - ring) * 2 + (r(2) * 3.0) as i32).clamp(1, 11);
+            let floors = (1.0 + (1.0 - distance / radius) * 8.0 + r(2) * 3.0) as i32;
+            let floors = floors.clamp(1, 11);
             let collapse = if r(3) < 0.6 { (r(4) * (floors * FLOOR_HEIGHT) as f64 * 0.5) as i32 } else { 0 };
             lots.push(Lot {
                 x0: (cx + dx) * 16,
@@ -199,7 +267,7 @@ pub fn layout(world_seed: i64, cx: i32, cz: i32, base: i32) -> Vec<Lot> {
             });
         }
     }
-    lots
+    (lots.len() * 2 >= wanted).then_some(lots)
 }
 
 /// What lot-local position (lx, lz) of a lot is at ground level.
@@ -258,27 +326,26 @@ impl StructureType for RuinedCity {
         let chunk = context.chunk();
         let (cx, cz) = (chunk.x, chunk.z);
         let sea = context.sea_level();
-        let mut heights = Vec::new();
-        for dx in -R..=R {
-            for dz in -R..=R {
-                let (x, z) = ((cx + dx) * 16 + 8, (cz + dz) * 16 + 8);
-                let surface = context.base_height(x, z, HeightmapType::WorldSurfaceWg);
-                let floor = context.base_height(x, z, HeightmapType::OceanFloorWg);
-                // No cities in water.
-                if floor < surface || surface <= sea + 1 {
-                    return None;
-                }
-                heights.push(surface);
-            }
-        }
-        heights.sort_unstable();
-        let n = heights.len();
-        // Nor on hills: the game flattens a little, not a mountain.
-        if heights[n * 9 / 10] - heights[n / 10] > 10 {
+        let mut ground = |dx: i32, dz: i32| {
+            let (x, z) = ((cx + dx) * 16 + 8, (cz + dz) * 16 + 8);
+            let surface = context.base_height(x, z, HeightmapType::WorldSurfaceWg);
+            let floor = context.base_height(x, z, HeightmapType::OceanFloorWg);
+            (floor >= surface && surface > sea).then_some(surface)
+        };
+        // Mostly water: no city, without looking at every lot.
+        let near = [(0, 0), (-5, -5), (-5, 0), (-5, 5), (0, -5), (0, 5), (5, -5), (5, 0), (5, 5)];
+        if near.iter().filter(|&&(dx, dz)| ground(dx, dz).is_none()).count() > 4 {
             return None;
         }
-        let base = heights[n / 2];
-        let pieces: Vec<Arc<dyn StructurePiece>> = layout(context.seed(), cx, cz, base)
+        let mut land = Land::with_capacity(W * W);
+        for dx in -R..=R {
+            for dz in -R..=R {
+                land.push(ground(dx, dz));
+            }
+        }
+        let lots = layout(context.seed(), cx, cz, &land, sea)?;
+        let base = terraces(&land, sea)[index(0, 0)];
+        let pieces: Vec<Arc<dyn StructurePiece>> = lots
             .into_iter()
             .map(|lot| Arc::new(LotPiece { lot, keys: self.keys.clone() }) as Arc<dyn StructurePiece>)
             .collect();
@@ -327,7 +394,11 @@ impl StructurePiece for LotPiece {
         // Ground: a solid footing, then the road, sidewalk, yard or ground floor on top.
         for lx in 0..16 {
             for lz in 0..16 {
-                for y in floor_y - 3..floor_y {
+                // The land before the lot: what to fill down to, and what to cut away above.
+                let at = (l.x0 + lx, l.z0 + lz);
+                let below = ctx.height(HeightmapType::OceanFloorWg, at.0, at.1).unwrap_or(floor_y);
+                let above = ctx.height(HeightmapType::WorldSurfaceWg, at.0, at.1).unwrap_or(l.base);
+                for y in below.clamp(floor_y - MAX_FILL, floor_y - 3)..floor_y {
                     put(ctx, lx, y, lz, if y < floor_y - 1 { 9 } else { 8 });
                 }
                 let r = roll(l.seed, lx, floor_y, lz);
@@ -354,7 +425,7 @@ impl StructurePiece for LotPiece {
                 };
                 put(ctx, lx, floor_y, lz, top);
                 // Clear what the ground shaping left above roads and yards.
-                for y in l.base..l.base + 4 {
+                for y in l.base..above.clamp(l.base + 4, l.base + MAX_FILL) {
                     put(ctx, lx, y, lz, 0);
                 }
                 if matches!(ground(lx, lz), Ground::Yard) || (l.kind == LotKind::Overgrown && ground(lx, lz) == Ground::Inside) {
@@ -467,7 +538,8 @@ impl LotPiece {
             nbt.insert("LootTableSeed".into(), Tag::Long(hash(l.seed, 104, i, 0) as i64));
             ctx.block_entity(pos, nbt);
         }
-        let zombies = 1 + l.floors / 4;
+        // Cities have some 150 buildings: a zombie in most, two in the towers.
+        let zombies = (roll(l.seed, 113, 0, 0) < 0.6) as i32 + (l.floors >= 8) as i32;
         for i in 0..zombies {
             let f = (roll(l.seed, 110, i, 0) * l.floors.min(3) as f64) as i32;
             let x = l.x0 as f64 + B0 as f64 + 1.5 + roll(l.seed, 111, i, 0) * 6.0;
@@ -524,22 +596,61 @@ impl LotPiece {
 mod tests {
     use super::*;
 
+    fn flat(y: i32) -> Land {
+        vec![Some(y); W * W]
+    }
+
+    fn city(seed: i64) -> Vec<Lot> {
+        layout(seed, 10, -4, &flat(70), 63).unwrap()
+    }
+
     #[test]
-    fn layout_is_a_deterministic_grid_with_towers_in_the_middle() {
-        let a = layout(42, 10, -4, 70);
-        assert_eq!(a, layout(42, 10, -4, 70));
-        assert_eq!(a.len(), ((2 * R + 1) * (2 * R + 1)) as usize);
+    fn layout_is_a_deterministic_disc_with_towers_in_the_middle() {
+        let a = city(42);
+        assert_eq!(a, city(42));
+        assert_ne!(a, city(43));
+        // Between a 5-lot and an 8.5-lot radius.
+        assert!((78..=228).contains(&a.len()), "{}", a.len());
         assert!(a.iter().all(|l| l.x0 % 16 == 0 && l.z0 % 16 == 0 && l.base == 70));
-        let centre = a.iter().find(|l| l.x0 == 160 && l.z0 == -64).unwrap();
-        let edge_max = a.iter().filter(|l| (l.x0 / 16 - 10).abs() == R).map(|l| l.floors).max().unwrap();
-        assert!(centre.floors > edge_max);
+        assert!(a.iter().all(|l| (l.x0 / 16 - 10).abs() <= R && (l.z0 / 16 + 4).abs() <= R));
+        let ring = |l: &Lot| (l.x0 / 16 - 10).abs().max((l.z0 / 16 + 4).abs());
+        let centre = a.iter().find(|l| ring(l) == 0).unwrap();
+        let edge = a.iter().filter(|l| ring(l) >= 6).map(|l| l.floors).max().unwrap();
+        assert!(centre.floors > edge);
         assert!(a.iter().filter(|l| l.kind == LotKind::Building).count() > a.len() / 2);
-        assert_ne!(a, layout(43, 10, -4, 70));
+    }
+
+    #[test]
+    fn terraces_follow_hills_in_steps_of_one() {
+        // A slope of 2 blocks a lot, with a pit in it.
+        let mut land: Land = (0..W * W).map(|i| Some(70 + (i / W) as i32 * 2)).collect();
+        land[index(3, 3)] = Some(50);
+        let t = terraces(&land, 63);
+        for dx in -R..R {
+            for dz in -R..R {
+                let here = t[index(dx, dz)];
+                assert!((here - t[index(dx + 1, dz)]).abs() <= 1);
+                assert!((here - t[index(dx, dz + 1)]).abs() <= 1);
+            }
+        }
+        assert!(t[index(R, 0)] > t[index(-R, 0)] + 8);
+        assert!(terraces(&flat(70), 63).iter().all(|&y| y == 70));
+    }
+
+    #[test]
+    fn water_and_cliffs_are_left_out_and_too_much_of_them_is_no_city() {
+        let mut land = flat(70);
+        land[index(0, 1)] = None;
+        land[index(2, 0)] = Some(120);
+        let lots = layout(42, 0, 0, &land, 63).unwrap();
+        let has = |x: i32, z: i32| lots.iter().any(|l| l.x0 == x * 16 && l.z0 == z * 16);
+        assert!(has(0, 0) && !has(0, 1) && !has(2, 0));
+        assert!(layout(42, 0, 0, &vec![None; W * W], 63).is_none());
     }
 
     #[test]
     fn lots_round_trip_through_their_saved_tag() {
-        for lot in layout(7, 0, 0, 64) {
+        for lot in city(7) {
             let mut tag = Compound::new();
             lot.save(&mut tag);
             assert_eq!(Lot::load(&tag).unwrap(), lot);
@@ -558,21 +669,20 @@ mod tests {
 
     #[test]
     fn ruins_crumble_toward_the_top() {
-        let mut lot = layout(3, 0, 0, 64).into_iter().next().unwrap();
-        lot.floors = 10;
-        lot.collapse = 0;
+        // The share of wall standing in the four layers from `y0`, over every lot of a city.
+        let lots: Vec<Lot> = city(3).into_iter().map(|l| Lot { floors: 10, collapse: 0, ..l }).collect();
         let share = |y0: i32| {
             let mut n = 0;
-            for y in y0..y0 + 4 {
-                for i in B0..=B1 {
-                    n += standing(&lot, i, 64 + y, B0) as i32;
+            for lot in &lots {
+                for y in y0..y0 + 4 {
+                    n += (B0..=B1).filter(|&i| standing(lot, i, lot.base + y, B0)).count();
                 }
             }
-            n as f64 / (4 * (B1 - B0 + 1)) as f64
+            n as f64 / (lots.len() * 4 * (B1 - B0 + 1) as usize) as f64
         };
         assert!(share(0) > 0.9);
         assert!(share(36) < share(0) - 0.2);
-        lot.collapse = 20;
-        assert!(!standing(&lot, B0, 64 + 40, B0));
+        let lot = Lot { collapse: 20, ..lots[0].clone() };
+        assert!(!standing(&lot, B0, lot.base + 40, B0));
     }
 }
